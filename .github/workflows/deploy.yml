@@ -1,0 +1,56 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Necesario para publicar en GitHub Pages desde Actions
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Si llegan varios commits seguidos, solo se conserva el último:
+# los despliegues anteriores se cancelan en lugar de acumularse en cola.
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # data.json se genera en cada despliegue a partir de content/*.md.
+      # Ya no se hace commit de data.json, así se evita el bucle de commits
+      # y los conflictos de push cuando se guardan muchos cambios seguidos.
+      - name: Generar data.json
+        run: node scripts/build-data.mjs
+
+      - name: Configurar Pages
+        uses: actions/configure-pages@v5
+
+      - name: Empaquetar el sitio
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "."
+          include-hidden-files: true
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Desplegar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

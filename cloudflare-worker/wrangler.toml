@@ -1,0 +1,8 @@
+# Alternativa al panel de Cloudflare: desplegar con Wrangler.
+#   cd cloudflare-worker
+#   npx wrangler deploy
+#   npx wrangler secret put GITHUB_TOKEN
+#   npx wrangler secret put REFRESH_TOKEN   # opcional
+name = "insecterik-data"
+main = "data-worker.js"
+compatibility_date = "2025-01-01"

@@ -12,6 +12,11 @@
   var GH_API = 'https://api.github.com/repos/' + GH_USER + '/' + GH_REPO + '/contents/';
   var GH_RAW = 'https://raw.githubusercontent.com/' + GH_USER + '/' + GH_REPO + '/' + GH_BRANCH + '/';
 
+  /* Worker de Cloudflare que genera data.json en vivo desde content/*.md.
+     Si falla o aún no está desplegado, se usa el data.json estático. */
+  var DATA_URL = 'https://insecterik-data.dariomorarodriguez735.workers.dev/data.json';
+  var DATA_FALLBACK_URL = 'data.json';
+
   function safeGet(key, fallback) {
     try {
       var raw = global.localStorage.getItem(key);
@@ -129,6 +134,20 @@
   }
 
   applyTheme();
+
+  /* Si una imagen recién subida con Decap todavía no está publicada por
+     GitHub Pages, se reintenta cargarla directo desde GitHub. */
+  global.addEventListener('error', function (event) {
+    var img = event.target;
+    if (!img || img.tagName !== 'IMG' || img.dataset.rawFallback) return;
+
+    var src = img.getAttribute('src') || '';
+    var match = /(?:^|\/)(images\/uploads\/[^?#]+)/.exec(src);
+    if (!match) return;
+
+    img.dataset.rawFallback = '1';
+    img.src = GH_RAW + match[1];
+  }, true);
 
   /* ── Utilidades ───────────────────────────────────────────── */
   function slugify(str) {
@@ -308,7 +327,9 @@
   /* ── Carga de datos estáticos (data.json) ────────────────── */
   var DATA_CACHE_KEY = 'ie_data_cache_v1';
   var SPECIES_CACHE_KEY = 'ie_especies_cache_v2';
-  var CACHE_MS = 10 * 60 * 1000;
+  // Sin caché en sessionStorage: cada recarga consulta al Worker.
+  // El Worker tiene su propia caché corta (5 s) en el edge.
+  var CACHE_MS = 0;
   var dataPromise = null;
   var speciesPromise = null;
 
@@ -329,7 +350,21 @@
     } catch (e) { /* cuota llena o modo privado */ }
   }
 
-  /* data.json lo genera scripts/build-data.mjs a partir de content/*.md.
+  function fetchDataFrom(url) {
+    return fetch(url, { cache: 'no-store' })
+      .then(function (response) {
+        if (!response.ok) throw new Error(url + ' respondió ' + response.status);
+        return response.json();
+      })
+      .then(function (data) {
+        if (!data || !data.levels || typeof data.levels !== 'object') {
+          throw new Error(url + ' no tiene la estructura esperada');
+        }
+        return data;
+      });
+  }
+
+  /* Primero el Worker en vivo; si no responde, el data.json del despliegue.
      Si no existe (por ejemplo, en una copia local antigua), cada página
      mantiene su respaldo por la API de GitHub. */
   function loadData(options) {
@@ -342,15 +377,12 @@
       return dataPromise;
     }
 
-    dataPromise = fetch('data.json', { cache: 'no-cache' })
-      .then(function (response) {
-        if (!response.ok) throw new Error('data.json respondió ' + response.status);
-        return response.json();
+    dataPromise = fetchDataFrom(DATA_URL)
+      .catch(function (error) {
+        console.warn('No se pudo usar el Worker de datos; se usa data.json.', error);
+        return fetchDataFrom(DATA_FALLBACK_URL);
       })
       .then(function (data) {
-        if (!data || !data.levels || typeof data.levels !== 'object') {
-          throw new Error('data.json no tiene la estructura esperada');
-        }
         writeDataCache(data);
         return data;
       })

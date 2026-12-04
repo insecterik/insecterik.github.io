@@ -3,6 +3,14 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    # Los cambios de texto en content/** no despliegan: los sirve el Worker
+    # de Cloudflare en vivo (cloudflare-worker/data-worker.js).
+    # Las imágenes sí despliegan porque hay que publicarlas en Pages.
+    paths:
+      - "**"
+      - "!content/**"
+      - "!cloudflare-worker/**"
+      - "!README.md"
   workflow_dispatch:
 
 # Necesario para publicar en GitHub Pages desde Actions
@@ -34,6 +42,9 @@ jobs:
       # y los conflictos de push cuando se guardan muchos cambios seguidos.
       - name: Generar data.json
         run: node scripts/build-data.mjs
+
+      - name: Versionar JS y CSS
+        run: node scripts/version-assets.mjs
 
       - name: Configurar Pages
         uses: actions/configure-pages@v5

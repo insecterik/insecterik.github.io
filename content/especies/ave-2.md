@@ -1,6 +1,6 @@
 ---
-title: ave 2
-cientifico: adfs
+title: ave 22
+cientifico: dfsadfadfs
 reino: Fauna
 grupo: Vertebrados
 subgrupo: Aves

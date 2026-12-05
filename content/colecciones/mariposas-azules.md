@@ -1,5 +1,6 @@
 ---
 title: Mariposas azules
 imagen: ""
-especies: []
+especies:
+  - Mariposa azul metalizada
 ---

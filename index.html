@@ -343,6 +343,12 @@
     letter-spacing:.2px;
     box-shadow:0 4px 10px rgba(0,0,0,.18);
   }
+  html[data-theme="dark"] .ie-record-count{
+    background:#1f4a42;
+    color:#d7f5e8;
+    border:1px solid #3a7a69;
+    box-shadow:0 4px 10px rgba(0,0,0,.35);
+  }
   .ie-record-meta{
     font-size:13px;
     color:#35524d;
@@ -352,6 +358,11 @@
     border-left:3px solid var(--verde-brillante);
     padding:8px 10px;
     border-radius:0 8px 8px 0;
+  }
+  html[data-theme="dark"] .ie-record-meta{
+    color:#cfe3dc;
+    background:#182a25;
+    border-left-color:#4ea88b;
   }
   /* Efecto "cartas una detrás de otra" para especies con varios registros */
   .card--grouped{
@@ -369,6 +380,22 @@
       6px -6px 0 0 #b9d5c6,
       12px -12px 0 -1px #e6efea,
       12px -12px 0 0 #a9c8b8;
+  }
+  html[data-theme="dark"] .card--grouped{
+    box-shadow:
+      0 4px 16px rgba(0,0,0,.35),
+      6px -6px 0 -1px #1a2d28,
+      6px -6px 0 0 #2f4a43,
+      12px -12px 0 -1px #162522,
+      12px -12px 0 0 #3a5c54;
+  }
+  html[data-theme="dark"] .card--grouped:hover{
+    box-shadow:
+      0 10px 24px rgba(0,0,0,.45),
+      6px -6px 0 -1px #1a2d28,
+      6px -6px 0 0 #3f6a5d,
+      12px -12px 0 -1px #162522,
+      12px -12px 0 0 #4a7d6e;
   }
   .card--grouped .card-photo .badge,
   .card--grouped .card-photo .ie-record-count,

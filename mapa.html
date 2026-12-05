@@ -678,7 +678,19 @@
     document.querySelectorAll('#veredas-overlay polygon').forEach(function (poly) {
       var vereda = poly.dataset.vereda;
       var selected = veredasSeleccionadas.indexOf(vereda) !== -1;
-      poly.style.fillOpacity = selected ? '0.72' : String(heatOpacity(vereda));
+      if (selected) {
+        // Amarillo quemado para resaltar la(s) vereda(s) seleccionada(s) (ej. desde especie.html)
+        poly.style.fill = '#d97706';
+        poly.style.fillOpacity = '0.88';
+        poly.style.stroke = '#7c3f00';
+        poly.style.strokeWidth = '1.6';
+        poly.style.filter = 'drop-shadow(0 0 2px rgba(0,0,0,.35))';
+      } else {
+        poly.style.fill = '';
+        poly.style.fillOpacity = String(heatOpacity(vereda));
+        poly.style.stroke = 'none';
+        poly.style.strokeWidth = '';
+      }
     });
     var legend = document.getElementById('mapLegend');
     if (legend) legend.style.display = countsReady && heatmapOn ? 'flex' : 'none';

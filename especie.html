@@ -516,6 +516,32 @@
         max-height: 55vh;
       }
     }
+    /* OTROS REGISTROS */
+    .ie-other-records{ display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:12px; }
+    .ie-other-record{
+      display:flex; gap:12px; align-items:flex-start; background:#f7faf8; border:1px solid #e6efea;
+      border-radius:12px; padding:10px 12px; color:inherit; text-decoration:none; min-width:0;
+    }
+    .ie-other-record:hover{ background:#eef7ee; border-color:#cfe6d7; }
+    .ie-other-record img, .ie-other-record .noimg{
+      width:72px; height:72px; border-radius:10px; object-fit:cover; background:#dfe9e6;
+      flex:0 0 72px; display:block;
+    }
+    .ie-other-record .noimg{ display:flex; align-items:center; justify-content:center; font-size:24px; }
+    .ie-other-record-body{ min-width:0; flex:1; }
+    .ie-other-record strong{
+      display:block; font-size:14px; color:var(--verde-texto); margin:0 0 4px; line-height:1.3;
+      white-space:normal; overflow-wrap:anywhere;
+    }
+    .ie-other-record small{
+      display:block; font-size:12px; color:var(--gris-texto); line-height:1.45;
+      white-space:normal; overflow-wrap:anywhere;
+    }
+    html[data-theme="dark"] .ie-other-record{ background:#182a25; border-color:#2a4039; }
+    html[data-theme="dark"] .ie-other-record:hover{ background:#1d332d; border-color:#3a6b5b; }
+    html[data-theme="dark"] .ie-other-record strong{ color:#e7efec; }
+    html[data-theme="dark"] .ie-other-record small{ color:#a9bbb5; }
+    html[data-theme="dark"] #otherRecordsIntro{ color:#a9bbb5 !important; }
   </style>
   <link rel="stylesheet" href="css/extras.css">
 </head>
@@ -1146,7 +1172,7 @@
               var meta = [label, place].filter(Boolean).join(' · ');
               return '<a class="ie-other-record" href="especie.html?id=' + encodeURIComponent(r.id) + '">' +
                 (photo ? '<img src="' + photo + '" alt="" loading="lazy">' : '<span class="noimg">🌿</span>') +
-                '<span><strong>' + (r.recordLabel || 'Ver registro') + '</strong><small>' + meta + '</small></span>' +
+                '<span class="ie-other-record-body"><strong>' + (r.recordLabel || 'Ver registro') + '</strong><small>' + meta + '</small></span>' +
               '</a>';
             }).join('');
             allRecordsLink.href = 'registros.html?sp=' + encodeURIComponent(sp.speciesKey);

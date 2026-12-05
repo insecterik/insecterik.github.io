@@ -1,5 +1,5 @@
 ---
-title: Mariposa azul metalizada
+title: Mariposa azul metalizada (2o registro)
 cientifico: Rhetus sp.
 reino: Fauna
 grupo: Invertebrados

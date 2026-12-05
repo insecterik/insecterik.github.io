@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Registros de la especie · InsectErik</title>
+<link rel="icon" type="image/png" href="images/uploads/favicon.png">
+<style>
+  :root{
+    --verde-oscuro:#1c3f3a;
+    --verde-header:#16332f;
+    --verde-brillante:#2ecc71;
+    --verde-texto:#1b5e20;
+    --crema:#f4f8f2;
+    --gris-texto:#5a6b66;
+  }
+  *{ box-sizing:border-box; }
+  body{ margin:0; font-family:'Segoe UI', Arial, sans-serif; background:var(--crema); color:#222; }
+  a{ text-decoration:none; }
+  .top-header{
+    background:var(--verde-header); color:white; display:flex; align-items:center; justify-content:space-between;
+    padding:18px 40px; flex-wrap:wrap; gap:12px;
+  }
+  .logo{ display:flex; align-items:center; gap:10px; color:var(--verde-brillante); font-weight:800; font-size:22px; letter-spacing:1px; }
+  .logo-img{ height:96px; width:96px; object-fit:contain; border-radius:6px; }
+  .logo-text{ display:flex; align-items:center; line-height:1; }
+  .top-nav{ display:flex; align-items:center; gap:28px; }
+  .top-nav a{ color:#dfe9e6; font-size:13px; letter-spacing:.5px; text-transform:uppercase; font-weight:600; }
+  .back-link{ display:inline-flex; align-items:center; gap:6px; color:var(--verde-brillante) !important; }
+
+  .page{ max-width:1100px; margin:0 auto; padding:28px 24px 60px; }
+  .breadcrumb{ font-size:13px; color:var(--gris-texto); margin-bottom:18px; }
+  .breadcrumb a{ color:var(--verde-texto); font-weight:600; }
+  .hero-card{
+    background:linear-gradient(135deg, #173430 0%, #24544c 100%);
+    color:#fff; border-radius:20px; padding:28px 28px 24px; margin-bottom:26px;
+    box-shadow:0 10px 28px rgba(22,51,47,.18);
+  }
+  .hero-kicker{ font-size:12px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#aee8c8; margin-bottom:8px; }
+  .hero-card h1{ margin:0 0 6px; font-size:34px; line-height:1.15; }
+  .hero-card .sci{ margin:0 0 10px; font-style:italic; color:#d7ebe5; font-size:17px; }
+  .hero-card .meta{ margin:0; color:#d7ebe5; font-size:14px; line-height:1.6; max-width:760px; }
+  .hero-count{
+    display:inline-flex; align-items:center; gap:8px; margin-top:16px;
+    background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.18);
+    color:#fff; padding:8px 14px; border-radius:999px; font-size:13px; font-weight:700;
+  }
+
+  .records-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:24px; }
+  .record-card{
+    background:#fff; border-radius:16px; overflow:hidden; box-shadow:0 4px 16px rgba(0,0,0,.08);
+    display:flex; flex-direction:column; transition:transform .2s ease, box-shadow .2s ease;
+  }
+  .record-card:hover{ transform:translateY(-4px); box-shadow:0 10px 24px rgba(0,0,0,.14); }
+  .record-photo{ position:relative; height:220px; background:#dfe9e6; overflow:hidden; }
+  .record-photo img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .record-photo .noimg{ width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:3rem; color:#8aa39a; }
+  .record-badge{
+    position:absolute; top:14px; left:14px; z-index:2;
+    background:var(--verde-brillante); color:var(--verde-header);
+    padding:5px 12px; border-radius:20px; font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase;
+  }
+  .record-body{ padding:18px; display:flex; flex-direction:column; gap:8px; flex:1; }
+  .record-title{ margin:0; font-size:20px; color:var(--verde-texto); line-height:1.2; }
+  .record-sub{ margin:0; font-size:13px; color:var(--gris-texto); }
+  .record-desc{ margin:0; font-size:14px; color:#4a4a4a; line-height:1.55; }
+  .record-meta{ display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:auto; padding-top:10px; border-top:1px solid #eef2f0; font-size:12px; color:var(--gris-texto); }
+  .record-meta span{ display:inline-flex; align-items:center; gap:5px; }
+  .record-actions{ margin-top:10px; }
+  .btn{
+    display:inline-flex; align-items:center; gap:8px; background:var(--verde-brillante); color:var(--verde-header);
+    font-weight:700; font-size:13px; padding:9px 16px; border-radius:999px;
+  }
+  .empty{
+    background:#fff; border-radius:16px; padding:36px 24px; text-align:center; color:var(--gris-texto);
+    box-shadow:0 4px 16px rgba(0,0,0,.06);
+  }
+  footer{ background:var(--verde-header); color:#cfd9d6; text-align:center; padding:24px; font-size:13px; }
+
+  @media (max-width:700px){
+    .top-header{ padding:14px 20px; }
+    .top-nav a.hide-mobile{ display:none; }
+    .hero-card h1{ font-size:28px; }
+    .logo-img{ height:70px; width:70px; }
+  }
+</style>
+<link rel="stylesheet" href="css/extras.css">
+</head>
+<body>
+<div class="top-header">
+  <a href="/" class="logo" style="text-decoration:none;">
+    <img src="images/uploads/logo.png" alt="InsectErik logo" class="logo-img">
+    <div class="logo-text">InsectErik</div>
+  </a>
+  <div class="top-nav">
+    <a href="/" class="back-link">&#8592; Inicio</a>
+    <a href="mapa.html" class="hide-mobile">Mapa</a>
+    <a href="juego.html" class="hide-mobile">Juego</a>
+  </div>
+</div>
+
+<main class="page">
+  <div class="breadcrumb"><a href="/">Inicio</a> / <span id="bcName">Registros</span></div>
+
+  <section class="hero-card" id="hero" aria-live="polite">
+    <div class="hero-kicker">Registros de la misma especie</div>
+    <h1 id="spName">Cargando…</h1>
+    <p class="sci" id="spSci" style="display:none"></p>
+    <p class="meta" id="spMeta">Aquí puedes ver todos los avistamientos o registros independientes que se han subido para esta especie.</p>
+    <div class="hero-count" id="spCount">0 registros</div>
+  </section>
+
+  <div id="recordsGrid" class="records-grid"></div>
+</main>
+
+<footer>
+  Biodiversidad de Tibirita &middot; Catálogo de fauna observada en Tibirita, Cundinamarca
+</footer>
+
+<script src="js/core.js"></script>
+<script>
+(function () {
+  'use strict';
+  var IE = window.IE;
+  var params = new URLSearchParams(window.location.search);
+  var key = (params.get('sp') || '').trim();
+
+  function esc(v) { return IE.escapeHtml(v == null ? '' : String(v)); }
+  function fmtDate(v) {
+    if (!v) return '';
+    var d = new Date(v);
+    if (isNaN(d.getTime())) return v;
+    return d.toLocaleDateString('es-CO', { year:'numeric', month:'long', day:'numeric' });
+  }
+
+  function showEmpty(msg) {
+    document.getElementById('recordsGrid').innerHTML = '<div class="empty">' + msg + '</div>';
+  }
+
+  if (!key) {
+    document.getElementById('spName').textContent = 'Especie no especificada';
+    showEmpty('Falta el identificador de la especie. <a href="/" style="color:var(--verde-texto);font-weight:700;">Volver al catálogo</a>');
+    return;
+  }
+
+  IE.loadSpecies().then(function (all) {
+    var records = IE.getSpeciesRecords(all, key);
+    if (!records.length) {
+      document.getElementById('spName').textContent = 'No se encontraron registros';
+      showEmpty('No hay registros para esta especie. <a href="/" style="color:var(--verde-texto);font-weight:700;">Volver al catálogo</a>');
+      return;
+    }
+
+    // Ordena por fecha descendente (más reciente primero)
+    records = records.slice().sort(function (a, b) {
+      var da = a.date ? new Date(a.date).getTime() : 0;
+      var db = b.date ? new Date(b.date).getTime() : 0;
+      return db - da;
+    });
+
+    var rep = records[0];
+    var name = rep.name || 'Especie';
+    document.title = name + ' · Registros · InsectErik';
+    document.getElementById('bcName').textContent = name;
+    document.getElementById('spName').textContent = name;
+    if (rep.scientificName) {
+      var sci = document.getElementById('spSci');
+      sci.textContent = rep.scientificName;
+      sci.style.display = '';
+    }
+    document.getElementById('spCount').textContent = records.length + (records.length === 1 ? ' registro' : ' registros');
+
+    var grid = document.getElementById('recordsGrid');
+    grid.innerHTML = records.map(function (sp, index) {
+      var photo = sp.photos && sp.photos[0];
+      var label = sp.recordLabel || ('Registro ' + (index + 1));
+      var place = (sp.vereda && sp.vereda.length ? sp.vereda.join(', ') : (sp.location || ''));
+      var date = fmtDate(sp.date);
+      var author = (sp.autores && sp.autores.length ? sp.autores.join(', ') : '');
+      var desc = (sp.description || '').trim();
+      if (desc.length > 160) desc = desc.slice(0, 157).trim() + '…';
+      return '<article class="record-card">' +
+        '<div class="record-photo">' +
+          (photo ? '<img src="' + esc(photo) + '" alt="' + esc(name) + '" loading="lazy">' : '<div class="noimg">🌿</div>') +
+          '<span class="record-badge">' + esc(label) + '</span>' +
+        '</div>' +
+        '<div class="record-body">' +
+          '<h2 class="record-title">' + esc(name) + '</h2>' +
+          (sp.scientificName ? '<p class="record-sub"><em>' + esc(sp.scientificName) + '</em></p>' : '') +
+          (desc ? '<p class="record-desc">' + esc(desc) + '</p>' : '<p class="record-desc" style="color:#7a8a85;">Sin descripción adicional para este registro.</p>') +
+          '<div class="record-meta">' +
+            (date ? '<span>📅 ' + esc(date) + '</span>' : '') +
+            (place ? '<span>📍 ' + esc(place) + '</span>' : '') +
+            (author ? '<span>📷 ' + esc(author) + '</span>' : '') +
+            ((sp.photos && sp.photos.length > 1) ? '<span>🖼 ' + sp.photos.length + ' fotos</span>' : '') +
+          '</div>' +
+          '<div class="record-actions">' +
+            '<a class="btn" href="especie.html?id=' + encodeURIComponent(sp.id) + '">Ver registro completo →</a>' +
+          '</div>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+  }).catch(function (err) {
+    console.error(err);
+    document.getElementById('spName').textContent = 'Error al cargar';
+    showEmpty('No se pudo cargar la información. Revisa tu conexión e intenta de nuevo.');
+  });
+})();
+</script>
+</body>
+</html>

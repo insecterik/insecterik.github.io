@@ -298,11 +298,16 @@
       : {};
 
     var title = cleanValue(fm.title) || '(sin nombre)';
+    var scientificName = cleanValue(fm.cientifico);
+    var recordLabel = cleanValue(fm.registro);
+    // Clave para agrupar registros independientes de la misma especie.
+    // Prioriza nombre científico; si no existe, usa el nombre común.
+    var speciesKey = slugify(scientificName || title);
     return {
       id: slugify(title) + '-' + slugify(path),
       path: path,
       name: title,
-      scientificName: cleanValue(fm.cientifico),
+      scientificName: scientificName,
       description: cleanValue(fm.descripcion),
       location: cleanValue(fm.ubicacion),
       vereda: namesFrom(fm.vereda),
@@ -316,8 +321,10 @@
       categoria: cleanValue(fm.categoria),
       subcategoria: cleanValue(fm.subcategoria),
       categoryLabel: cleanValue(fm.subcategoria || fm.categoria || fm.subgrupo || fm.grupo || fm.reino),
+      recordLabel: recordLabel,
+      speciesKey: speciesKey,
       searchText: [
-        title, fm.cientifico, fm.descripcion, fm.ubicacion,
+        title, fm.cientifico, fm.descripcion, fm.ubicacion, recordLabel,
         fm.reino, fm.grupo, fm.subgrupo, fm.categoria, fm.subcategoria
       ].concat(namesFrom(fm.vereda), namesFrom(fm.autores), namesFrom(fm.autor))
         .join(' ').toLowerCase()
@@ -553,12 +560,13 @@
     }
     return '<div class="ie-species-list">' + species.map(function (sp) {
       var photo = sp.photos && sp.photos[0];
+      var meta = sp.recordLabel || sp.scientificName || sp.categoryLabel || '';
       return '<a class="ie-species-item" href="especie.html?id=' + encodeURIComponent(sp.id) + '">' +
         (photo
           ? '<img src="' + escapeHtml(photo) + '" alt="" loading="lazy">'
           : '<span class="ie-species-noimg">🌿</span>') +
         '<span><strong>' + escapeHtml(sp.name || '(sin nombre)') + '</strong>' +
-        '<small>' + escapeHtml(sp.scientificName || sp.categoryLabel || '') + '</small></span>' +
+        '<small>' + escapeHtml(meta) + '</small></span>' +
       '</a>';
     }).join('') + '</div>';
   }
@@ -596,6 +604,44 @@
       .filter(Boolean);
   }
 
+  // Agrupa registros independientes que corresponden a la misma especie.
+  // Usa speciesKey (científico o nombre común normalizado). Mantiene el orden
+  // de la lista recibida para elegir el representante (el más reciente primero
+  // si la lista ya viene ordenada por fecha).
+  function groupSpeciesRecords(species) {
+    var groups = [];
+    var byKey = {};
+    (species || []).forEach(function (sp) {
+      var key = sp.speciesKey || slugify(sp.scientificName || sp.name || sp.id);
+      if (!byKey[key]) {
+        var group = {
+          key: key,
+          name: sp.name,
+          scientificName: sp.scientificName,
+          representative: sp,
+          records: [sp]
+        };
+        byKey[key] = group;
+        groups.push(group);
+      } else {
+        byKey[key].records.push(sp);
+      }
+    });
+    return groups;
+  }
+
+  function getSpeciesRecords(species, key) {
+    var target = (key || '').toString();
+    if (!target) return [];
+    return (species || []).filter(function (sp) {
+      return (sp.speciesKey || slugify(sp.scientificName || sp.name || sp.id)) === target;
+    });
+  }
+
+  function recordsUrl(key) {
+    return 'registros.html?sp=' + encodeURIComponent(key);
+  }
+
   var IE = {
     GH_API: GH_API,
     GH_RAW: GH_RAW,
@@ -613,6 +659,9 @@
     share: share,
     speciesUrl: speciesUrl,
     getCategoryPath: getCategoryPath,
+    groupSpeciesRecords: groupSpeciesRecords,
+    getSpeciesRecords: getSpeciesRecords,
+    recordsUrl: recordsUrl,
     loadData: loadData,
     loadSpecies: loadSpecies,
     clearDataCache: function () {

@@ -569,6 +569,13 @@
       </div>
       <a class="back-button" id="mapaVeredaLink" href="mapa.html">Ver mapa completo &#8594;</a>
     </div>
+
+    <div class="data-card" id="otherRecordsCard" style="display:none; margin-top:18px; grid-column:1/-1;">
+      <h3 id="otherRecordsTitle">Otros registros de esta especie</h3>
+      <p id="otherRecordsIntro" style="margin:0 0 14px;color:#5a6b66;font-size:14px;line-height:1.6;"></p>
+      <div id="otherRecordsList" class="ie-other-records"></div>
+      <a class="back-button" id="allRecordsLink" href="#" style="display:none;">Ver todos los registros &#8594;</a>
+    </div>
   </div>
 
   <footer>
@@ -825,11 +832,13 @@
             var imagenes = Array.isArray(sp.imagenes) ? sp.imagenes
               : (sp.imagenes ? [sp.imagenes] : []);
 
+            var scientificName = sp.cientifico || '';
+            var recordLabel = sp.registro || '';
             return {
               id: slugify(sp.title) + '-' + slugify(sp.__path),
               categoryId: catId,
               name: sp.title || '(sin nombre)',
-              scientificName: sp.cientifico || '',
+              scientificName: scientificName,
               description: sp.descripcion || '',
               location: sp.ubicacion || '',
               vereda: Array.isArray(sp.vereda) ? sp.vereda.filter(Boolean) : (sp.vereda ? [sp.vereda] : []),
@@ -843,7 +852,9 @@
               subgrupo: sp.subgrupo || '',
               categoria: sp.categoria || '',
               subcategoria: sp.subcategoria || '',
-              categoryLabel: sp.subcategoria || sp.categoria || sp.subgrupo || sp.grupo || sp.reino || ''
+              categoryLabel: sp.subcategoria || sp.categoria || sp.subgrupo || sp.grupo || sp.reino || '',
+              recordLabel: recordLabel,
+              speciesKey: slugify(scientificName || sp.title || '')
             };
           });
 
@@ -854,7 +865,7 @@
             return;
           }
 
-          renderSpecies(sp, categories);
+          renderSpecies(sp, categories, species);
 
           // Expone la especie para las mejoras interactivas (libreta, compartir,
           // especies relacionadas) y avisa cuando ya está pintada.
@@ -879,7 +890,7 @@
       }
 
       // ── RENDER PRINCIPAL DE LA PÁGINA DE ESPECIE ──
-      function renderSpecies(sp, categories) {
+      function renderSpecies(sp, categories, allSpecies) {
         var titleText = capitalize(sp.name);
         var imgs = sp.photos || [];
         var catPath = getCatPath(categories, sp.categoryId); // ej: [{name:'Animalia',levelLabel:'Reino'}, {name:'Aves',levelLabel:'Grupo Principal'}, ...]
@@ -1116,6 +1127,32 @@
           mapaEmbed.src = 'mapa.html?embed=1&vereda=' + veredaParam;
           mapaVeredaLink.href = 'mapa.html?vereda=' + veredaParam;
           mapaCard.style.display = 'block';
+        }
+
+        // ----- 7c. Otros registros de la misma especie -----
+        var otherCard = document.getElementById('otherRecordsCard');
+        var otherList = document.getElementById('otherRecordsList');
+        var otherIntro = document.getElementById('otherRecordsIntro');
+        var allRecordsLink = document.getElementById('allRecordsLink');
+        if (otherCard && otherList && allSpecies && window.IE && IE.getSpeciesRecords) {
+          var siblings = IE.getSpeciesRecords(allSpecies, sp.speciesKey).filter(function (r) { return r.id !== sp.id; });
+          var totalGroup = siblings.length + 1;
+          if (totalGroup > 1) {
+            otherIntro.textContent = 'Esta especie tiene ' + totalGroup + ' registros independientes. Puedes abrir cada uno por separado.';
+            otherList.innerHTML = siblings.map(function (r) {
+              var photo = r.photos && r.photos[0];
+              var label = r.recordLabel || (r.date ? new Date(r.date).toLocaleDateString('es-CO', {year:'numeric',month:'short',day:'numeric'}) : 'Registro');
+              var place = (r.vereda && r.vereda.length) ? r.vereda.join(', ') : (r.location || '');
+              var meta = [label, place].filter(Boolean).join(' · ');
+              return '<a class="ie-other-record" href="especie.html?id=' + encodeURIComponent(r.id) + '">' +
+                (photo ? '<img src="' + photo + '" alt="" loading="lazy">' : '<span class="noimg">🌿</span>') +
+                '<span><strong>' + (r.recordLabel || 'Ver registro') + '</strong><small>' + meta + '</small></span>' +
+              '</a>';
+            }).join('');
+            allRecordsLink.href = 'registros.html?sp=' + encodeURIComponent(sp.speciesKey);
+            allRecordsLink.style.display = 'inline-flex';
+            otherCard.style.display = 'block';
+          }
         }
 
         // ----- 7. Lightbox -----

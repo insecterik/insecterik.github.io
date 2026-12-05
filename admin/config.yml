@@ -230,6 +230,12 @@ collections:
         widget: "string"
         required: false
 
+      - label: "Nombre del registro (opcional)"
+        name: "registro"
+        widget: "string"
+        required: false
+        hint: "Úsalo cuando quieras subir más de un avistamiento independiente de la misma especie. Ej.: Avistamiento 1, Juvenil en la quebrada, Registro 2026."
+
       - label: "Grupo General"
         name: "reino"
         widget: "relation"

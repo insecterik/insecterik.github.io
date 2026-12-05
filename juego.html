@@ -834,23 +834,45 @@
     });
   }
 
+  // Clave de especie para evitar repetir la misma especie en el juego
+  function speciesGameKey(sp) {
+    return (sp.speciesKey || IE.slugify(sp.scientificName || sp.name || sp.id || '')).toLowerCase();
+  }
+
+  // Elige un representante por especie (evita que dos registros de la misma especie
+  // aparezcan como opciones o como paradas distintas).
+  function uniqueSpeciesPool(list) {
+    var seen = {};
+    var out = [];
+    (list || []).forEach(function (sp) {
+      var key = speciesGameKey(sp);
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      out.push(sp);
+    });
+    return out;
+  }
+
   function buildOptions(target) {
     var names = [target.name];
     var seen = {};
+    seen[speciesGameKey(target)] = true;
     seen[target.name.toLowerCase()] = true;
-    shuffle(state.species).forEach(function (sp) {
+    shuffle(uniqueSpeciesPool(state.species)).forEach(function (sp) {
       if (names.length >= 4) return;
-      var key = sp.name.toLowerCase();
-      if (seen[key]) return;
+      var key = speciesGameKey(sp);
+      var nameKey = (sp.name || '').toLowerCase();
+      if (seen[key] || seen[nameKey]) return;
       seen[key] = true;
+      seen[nameKey] = true;
       names.push(sp.name);
     });
     return shuffle(names);
   }
 
   function buildRoute(map) {
-    var pool = state.species.filter(hasPhoto);
-    if (!pool.length) pool = state.species.slice();
+    var pool = uniqueSpeciesPool(state.species.filter(hasPhoto));
+    if (!pool.length) pool = uniqueSpeciesPool(state.species.slice());
     var length = Math.min(map.stops.length, pool.length);
     return shuffle(pool).slice(0, length).map(function (target, index) {
       var stop = map.stops[index];

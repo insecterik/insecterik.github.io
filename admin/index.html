@@ -2,11 +2,198 @@
 <html>
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Administrador - Biodiversidad de Tibirita</title>
-
+  <style>
+    .ie-importer-toggle{
+      position:fixed; right:16px; bottom:16px; z-index:99999;
+      background:#16332f; color:#fff; border:none; border-radius:999px;
+      padding:12px 18px; font:600 14px/1.2 "Segoe UI", Arial, sans-serif;
+      box-shadow:0 8px 24px rgba(0,0,0,.22); cursor:pointer;
+    }
+    .ie-importer-toggle:hover{ background:#1c3f3a; }
+    .ie-importer{
+      position:fixed; right:16px; bottom:72px; width:min(420px, calc(100vw - 32px));
+      max-height:min(70vh, 720px); overflow:auto; z-index:99999;
+      background:#fff; border:1px solid #d9e5df; border-radius:16px;
+      box-shadow:0 18px 50px rgba(0,0,0,.2); padding:16px;
+      font:14px/1.45 "Segoe UI", Arial, sans-serif; color:#1f2d2a; display:none;
+    }
+    .ie-importer.open{ display:block; }
+    .ie-importer h3{ margin:0 0 6px; font-size:16px; color:#16332f; }
+    .ie-importer p{ margin:0 0 12px; color:#5a6b66; font-size:13px; }
+    .ie-importer input, .ie-importer select{
+      width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #cfdad5;
+      border-radius:10px; font:inherit; margin-bottom:10px; background:#fff;
+    }
+    .ie-importer .actions{ display:flex; gap:8px; flex-wrap:wrap; }
+    .ie-importer button.action{
+      background:#2ecc71; color:#16332f; border:none; border-radius:10px;
+      padding:10px 14px; font:700 13px/1 "Segoe UI", Arial, sans-serif; cursor:pointer;
+    }
+    .ie-importer button.action.secondary{ background:#eef4f1; color:#16332f; }
+    .ie-importer .status{ margin-top:10px; font-size:12px; color:#5a6b66; min-height:18px; }
+    .ie-importer .small{ font-size:12px; color:#5a6b66; margin-top:10px; }
+    .ie-importer code{ background:#f4f8f6; padding:1px 4px; border-radius:4px; }
+  </style>
 </head>
-
 <body>
   <script src="https://unpkg.com/decap-cms@^3/dist/decap-cms.js"></script>
+  <script>
+  (function () {
+    // Helper para crear un nuevo registro importando datos de una especie existente.
+    var SPECIES_URL = '../data.json';
+
+    function byId(id){ return document.getElementById(id); }
+    function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+    function slugify(str){
+      return String(str||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'');
+    }
+
+    function normalizeSpecies(raw){
+      var title = raw.title || raw.name || '(sin nombre)';
+      var sci = raw.cientifico || raw.scientificName || '';
+      return {
+        title: title,
+        cientifico: sci,
+        reino: raw.reino || '',
+        grupo: raw.grupo || '',
+        subgrupo: raw.subgrupo || '',
+        categoria: raw.categoria || '',
+        subcategoria: raw.subcategoria || '',
+        descripcion: raw.descripcion || raw.description || '',
+        ubicacion: raw.ubicacion || raw.location || '',
+        registro: raw.registro || raw.recordLabel || '',
+        speciesKey: slugify(sci || title),
+        __path: raw.__path || raw.path || ''
+      };
+    }
+
+    function loadSpecies(){
+      return fetch(SPECIES_URL, { cache: 'no-store' })
+        .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+        .then(function(data){
+          var list = (data && data.levels && data.levels.especies) || [];
+          return list.map(normalizeSpecies).sort(function(a,b){ return a.title.localeCompare(b.title,'es'); });
+        });
+    }
+
+    function buildNewUrl(sp){
+      // Decap CMS prepopulates fields from URL query params in the hash route.
+      // We keep only reusable taxonomy/name fields; record-specific fields (fecha, fotos, autor, vereda, registro) are left empty.
+      var params = new URLSearchParams();
+      params.set('title', sp.title || '');
+      if (sp.cientifico) params.set('cientifico', sp.cientifico);
+      if (sp.reino) params.set('reino', sp.reino);
+      if (sp.grupo) params.set('grupo', sp.grupo);
+      if (sp.subgrupo) params.set('subgrupo', sp.subgrupo);
+      if (sp.categoria) params.set('categoria', sp.categoria);
+      if (sp.subcategoria) params.set('subcategoria', sp.subcategoria);
+      if (sp.descripcion) params.set('descripcion', sp.descripcion);
+      // ubicacion se puede reutilizar como referencia, pero se deja editable.
+      if (sp.ubicacion) params.set('ubicacion', sp.ubicacion);
+      // Dejamos "registro" vacío para que el usuario nombre el nuevo avistamiento.
+      return '#/collections/especies/new?' + params.toString();
+    }
+
+    function buildPanel(){
+      var btn = document.createElement('button');
+      btn.className = 'ie-importer-toggle';
+      btn.type = 'button';
+      btn.textContent = '＋ Nuevo registro de especie';
+      btn.title = 'Importar datos de una especie ya registrada';
+
+      var panel = document.createElement('div');
+      panel.className = 'ie-importer';
+      panel.innerHTML =
+        '<h3>Nuevo registro de una especie existente</h3>' +
+        '<p>Elige una especie ya registrada para precargar su nombre y taxonomía en un nuevo registro. Luego solo cambias foto, fecha, lugar, autor y el nombre del registro.</p>' +
+        '<input id="ieImporterSearch" type="search" placeholder="Buscar especie por nombre o científico...">' +
+        '<select id="ieImporterSelect" size="8"></select>' +
+        '<div class="actions">' +
+          '<button type="button" class="action" id="ieImporterOpen">Abrir formulario precargado</button>' +
+          '<button type="button" class="action secondary" id="ieImporterCopy">Copiar datos base</button>' +
+        '</div>' +
+        '<div class="status" id="ieImporterStatus">Cargando especies...</div>' +
+        '<div class="small">Tip: para que los registros se agrupen en la web, mantén el mismo <code>Nombre científico</code>. Usa <code>Nombre del registro</code> para diferenciar el avistamiento.</div>';
+
+      document.body.appendChild(btn);
+      document.body.appendChild(panel);
+
+      var all = [];
+      function render(filter){
+        var q = String(filter||'').trim().toLowerCase();
+        var items = all.filter(function(sp){
+          if(!q) return true;
+          return (sp.title + ' ' + sp.cientifico).toLowerCase().indexOf(q) !== -1;
+        }).slice(0, 300);
+        var sel = byId('ieImporterSelect');
+        sel.innerHTML = items.map(function(sp, i){
+          var label = sp.title + (sp.cientifico ? ' (' + sp.cientifico + ')' : '');
+          return '<option value="' + esc(sp.__path || sp.title + '::' + i) + '" data-index="' + i + '">' + esc(label) + '</option>';
+        }).join('');
+        sel._items = items;
+        byId('ieImporterStatus').textContent = items.length ? (items.length + ' especie(s) encontrada(s).') : 'No hay coincidencias.';
+      }
+
+      function selected(){
+        var sel = byId('ieImporterSelect');
+        var items = sel._items || [];
+        var idx = sel.selectedIndex;
+        return idx >= 0 ? items[idx] : null;
+      }
+
+      btn.addEventListener('click', function(){ panel.classList.toggle('open'); });
+      byId('ieImporterSearch').addEventListener('input', function(e){ render(e.target.value); });
+
+      byId('ieImporterOpen').addEventListener('click', function(){
+        var sp = selected();
+        if(!sp){ byId('ieImporterStatus').textContent = 'Selecciona una especie primero.'; return; }
+        var url = buildNewUrl(sp);
+        // Navega dentro de Decap al formulario nuevo con campos precargados.
+        window.location.hash = url;
+        byId('ieImporterStatus').textContent = 'Formulario abierto con datos base de “' + sp.title + '”. Completa fecha/fotos/lugar/autor y guarda.';
+        panel.classList.remove('open');
+      });
+
+      byId('ieImporterCopy').addEventListener('click', function(){
+        var sp = selected();
+        if(!sp){ byId('ieImporterStatus').textContent = 'Selecciona una especie primero.'; return; }
+        var text = [
+          'title: ' + (sp.title||''),
+          'cientifico: ' + (sp.cientifico||''),
+          'reino: ' + (sp.reino||''),
+          'grupo: ' + (sp.grupo||''),
+          'subgrupo: ' + (sp.subgrupo||''),
+          'categoria: ' + (sp.categoria||''),
+          'subcategoria: ' + (sp.subcategoria||''),
+          'descripcion: ' + (sp.descripcion||''),
+          'ubicacion: ' + (sp.ubicacion||''),
+          'registro: '
+        ].join('\n');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function(){
+            byId('ieImporterStatus').textContent = 'Datos base copiados. Puedes pegarlos en el formulario.';
+          }, function(){
+            window.prompt('Copia estos datos:', text);
+          });
+        } else {
+          window.prompt('Copia estos datos:', text);
+        }
+      });
+
+      loadSpecies().then(function(list){
+        all = list;
+        render('');
+      }).catch(function(err){
+        console.error(err);
+        byId('ieImporterStatus').textContent = 'No se pudo cargar data.json. Puedes abrir “Especies” y duplicar manualmente, o recargar.';
+      });
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildPanel);
+    else buildPanel();
+  })();
+  </script>
 </body>
 </html>

@@ -839,18 +839,26 @@
     return (sp.speciesKey || IE.slugify(sp.scientificName || sp.name || sp.id || '')).toLowerCase();
   }
 
-  // Elige un representante por especie (evita que dos registros de la misma especie
-  // aparezcan como opciones o como paradas distintas).
+  // Agrupa por especie y elige UN representante al azar por especie.
+  // Así las especies con varios registros sí entran al juego (con uno de sus
+  // registros a la vez) y nunca se repiten dos registros de la misma especie
+  // en la misma pregunta u opciones.
   function uniqueSpeciesPool(list) {
-    var seen = {};
-    var out = [];
+    var groups = {};
+    var order = [];
     (list || []).forEach(function (sp) {
       var key = speciesGameKey(sp);
-      if (!key || seen[key]) return;
-      seen[key] = true;
-      out.push(sp);
+      if (!key) return;
+      if (!groups[key]) {
+        groups[key] = [];
+        order.push(key);
+      }
+      groups[key].push(sp);
     });
-    return out;
+    return shuffle(order).map(function (key) {
+      var group = groups[key];
+      return group[Math.floor(Math.random() * group.length)];
+    });
   }
 
   function buildOptions(target) {
@@ -1414,7 +1422,7 @@
 
   /* ── Memoria ──────────────────────────────────────────────── */
   function initMemory() {
-    var withPhotos = state.species.filter(function (sp) { return sp.photos && sp.photos.length; });
+    var withPhotos = uniqueSpeciesPool(state.species.filter(function (sp) { return sp.photos && sp.photos.length; }));
     if (withPhotos.length < 4) {
       $('memoryGrid').innerHTML = '<p class="ie-explorer-sub">Necesitamos al menos 4 especies con foto para jugar. ¡Sube más imágenes!</p>';
       $('memoryRestart').hidden = true;
@@ -1427,7 +1435,7 @@
   }
 
   function startMemory() {
-    var withPhotos = state.species.filter(function (sp) { return sp.photos && sp.photos.length; });
+    var withPhotos = uniqueSpeciesPool(state.species.filter(function (sp) { return sp.photos && sp.photos.length; }));
     if (withPhotos.length < 4) return;
     var pairs = Math.min(state.memory.pairs, withPhotos.length);
     var chosen = shuffle(withPhotos).slice(0, pairs);

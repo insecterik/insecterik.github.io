@@ -1152,7 +1152,29 @@
           var veredaParam = encodeURIComponent(sp.vereda.join(','));
           var speciesParam = encodeURIComponent(sp.speciesKey || '');
           var registroParam = encodeURIComponent(sp.id || '');
-          var query = 'vereda=' + veredaParam + '&especie=' + speciesParam + '&registro=' + registroParam;
+          var nombreParam = encodeURIComponent(sp.name || '');
+          var cientificoParam = encodeURIComponent(sp.scientificName || '');
+
+          // Veredas de TODOS los registros de esta misma especie (para el amarillo claro)
+          var groupRecords = (window.IE && IE.getSpeciesRecords)
+            ? IE.getSpeciesRecords(allSpecies || [], sp.speciesKey)
+            : [sp];
+          var groupVeredas = [];
+          groupRecords.forEach(function (r) {
+            (r.vereda || []).forEach(function (v) {
+              if (v && groupVeredas.indexOf(v) === -1) groupVeredas.push(v);
+            });
+          });
+          if (!groupVeredas.length) groupVeredas = sp.vereda.slice();
+          var groupVeredasParam = encodeURIComponent(groupVeredas.join(','));
+
+          var query = 'vereda=' + veredaParam
+            + '&especie=' + speciesParam
+            + '&registro=' + registroParam
+            + '&nombre=' + nombreParam
+            + '&cientifico=' + cientificoParam
+            + '&especieVeredas=' + groupVeredasParam
+            + '&registroVeredas=' + veredaParam;
           mapaEmbed.src = 'mapa.html?embed=1&' + query;
           mapaVeredaLink.href = 'mapa.html?' + query;
           mapaCard.style.display = 'block';

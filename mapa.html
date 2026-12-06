@@ -540,9 +540,13 @@
   var maxVeredaCount = 1;
   var initialSelection = [];    // selección inicial (ej. desde especie.html?vereda=...)
   var focusSpeciesKey = '';     // cuando viene de una especie: resaltar solo veredas de esa especie
+  var focusSpeciesName = '';    // respaldo por nombre común
+  var focusScientificName = ''; // respaldo por nombre científico
   var focusRecordId = '';       // registro específico de esa especie
   var focusVeredas = [];        // veredas donde hay registros de la especie enfocada
   var focusCurrentVeredas = []; // veredas del registro específico
+  var focusVeredasParam = [];   // veredas enviadas desde especie.html (todos los registros)
+  var focusCurrentParam = [];   // veredas del registro actual enviadas desde especie.html
 
   // ── CONTEO Y LISTADO DE ESPECIES POR VEREDA (mismo repo que usa index.html / especie.html) ──
   var GH_USER   = 'insecterik';
@@ -711,21 +715,62 @@
     return 0.14 + 0.52 * (count / maxVeredaCount);
   }
 
+  function normalizaNombre(str){
+    return (str || '').toString().trim().toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ');
+  }
+
+  function especieCoincide(sp){
+    if (focusSpeciesKey && (sp.speciesKey || '') === focusSpeciesKey) return true;
+    var sci = normalizaNombre(sp.cientifico || sp.scientificName || '');
+    var nombre = normalizaNombre(sp.title || sp.name || '');
+    if (focusScientificName && sci && sci === normalizaNombre(focusScientificName)) return true;
+    if (focusSpeciesName && nombre && nombre === normalizaNombre(focusSpeciesName)) return true;
+    return false;
+  }
+
   function recalcularFocusVeredas(){
     focusVeredas = [];
-    if (!focusSpeciesKey) return;
+    if (!focusSpeciesKey && !focusSpeciesName && !focusScientificName) {
+      focusVeredas = focusVeredasParam.slice();
+      focusCurrentVeredas = focusCurrentParam.slice();
+      return;
+    }
     var set = {};
+    // Primero las veredas enviadas por especie.html (incluye otros registros de la especie).
+    focusVeredasParam.forEach(function(v){ set[v] = true; });
     allSpecies.forEach(function(sp){
-      if ((sp.speciesKey || '') !== focusSpeciesKey) return;
+      if (!especieCoincide(sp)) return;
       (sp.vereda || []).forEach(function(v){
-        if (matchVereda(v)) set[matchVereda(v)] = true;
+        var matched = matchVereda(v);
+        if (matched) set[matched] = true;
       });
     });
     focusVeredas = Object.keys(set);
+
+    var currentSet = {};
+    focusCurrentParam.forEach(function(v){ currentSet[v] = true; });
+    focusCurrentVeredas.forEach(function(v){
+      var matched = matchVereda(v);
+      if (matched) currentSet[matched] = true;
+    });
+    // Si no vino la vereda del registro actual en la URL, intentar deducirla por id.
+    if (!Object.keys(currentSet).length && focusRecordId) {
+      allSpecies.forEach(function(sp){
+        if (sp.id === focusRecordId && sp.vereda && sp.vereda.length) {
+          sp.vereda.forEach(function(v){
+            var matched = matchVereda(v);
+            if (matched) currentSet[matched] = true;
+          });
+        }
+      });
+    }
+    focusCurrentVeredas = Object.keys(currentSet);
   }
 
   function isSpeciesFocusMode(){
-    return !!focusSpeciesKey;
+    return !!(focusSpeciesKey || focusSpeciesName || focusScientificName);
   }
 
   function actualizarLeyenda(){
@@ -1084,9 +1129,13 @@
     initialSelection = [];
     embedFixedVeredas = [];
     focusSpeciesKey = '';
+    focusSpeciesName = '';
+    focusScientificName = '';
     focusRecordId = '';
     focusVeredas = [];
     focusCurrentVeredas = [];
+    focusVeredasParam = [];
+    focusCurrentParam = [];
     seleccionarVarias([]);
     // Quitar el parámetro de vereda de la URL en vista normal para dejar el mapa "limpio".
     if (!document.body.classList.contains('embed-mode')) {
@@ -1095,6 +1144,10 @@
         params.delete('vereda');
         params.delete('especie');
         params.delete('registro');
+        params.delete('nombre');
+        params.delete('cientifico');
+        params.delete('especieVeredas');
+        params.delete('registroVeredas');
         history.replaceState(null, '', window.location.pathname + (params.toString() ? '?' + params.toString() : ''));
       } catch (e) {}
     }
@@ -1175,7 +1228,16 @@
     document.body.classList.add('embed-mode');
   }
   focusSpeciesKey = (urlParams.get('especie') || '').trim().toLowerCase();
+  focusSpeciesName = (urlParams.get('nombre') || '').trim();
+  focusScientificName = (urlParams.get('cientifico') || '').trim();
   focusRecordId = (urlParams.get('registro') || '').trim();
+  focusVeredasParam = (urlParams.get('especieVeredas') || '').split(',')
+    .map(matchVereda).filter(Boolean);
+  focusCurrentParam = (urlParams.get('registroVeredas') || '').split(',')
+    .map(matchVereda).filter(Boolean);
+  // Disponible de inmediato, incluso antes de que carguen los conteos.
+  focusVeredas = focusVeredasParam.slice();
+  focusCurrentVeredas = focusCurrentParam.slice();
   var veredaParam = urlParams.get('vereda');
   if (veredaParam) {
     var candidatas = veredaParam.split(',').map(function(s){ return s.trim(); }).filter(Boolean);

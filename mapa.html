@@ -86,11 +86,35 @@
   }
   .vereda-info .badge{
     display:inline-block;
-    background:var(--verde-brillante); color:#fff;
-    font-size:11px; font-weight:700; letter-spacing:.5px;
-    padding:3px 10px; border-radius:12px;
+    background:#116b46; color:#ffffff;
+    font-size:11px; font-weight:800; letter-spacing:.5px;
+    padding:4px 11px; border-radius:12px;
     text-transform:uppercase; align-self:flex-start;
+    text-shadow:0 1px 1px rgba(0,0,0,.25);
   }
+  #veredaModo{
+    color:#ffffff;
+    background:#c2410c;
+    border-left:4px solid #9a3412;
+    padding:9px 11px;
+    border-radius:8px;
+    font-weight:700;
+    line-height:1.45;
+  }
+  html[data-theme="dark"] .panel h2{ color:#eef6f3; }
+  html[data-theme="dark"] .panel > div > p{ color:#a9bbb5; }
+  html[data-theme="dark"] .vereda-info h3{ color:#eef6f3; }
+  html[data-theme="dark"] .vereda-info p{ color:#c7d7d1; }
+  html[data-theme="dark"] #veredaEspecies{ color:#c7d7d1 !important; }
+  html[data-theme="dark"] .vereda-info .badge{ background:#2a8b5e; color:#ffffff; }
+  html[data-theme="dark"] #veredaModo{
+    color:#ffd79a;
+    background:#24362f;
+    border-left-color:#e0a34a;
+  }
+  html[data-theme="dark"] .vereda-btn-count{ color:#a9bbb5; }
+  html[data-theme="dark"] .ie-map-legend,
+  html[data-theme="dark"] .ie-map-legend span:not(.ie-legend-scale span){ color:#e7efec; }
 
   .vereda-lista{
     display:flex; flex-direction:column; gap:4px;
@@ -130,6 +154,13 @@
   .ie-map-legend-row{ display:flex; align-items:center; gap:8px; }
   .ie-map-legend-float .swatch{ width:18px; height:14px; border-radius:4px; border:1px solid #d4a72c; display:inline-block; flex:0 0 18px; }
   body.embed-mode .ie-map-legend-float{ left:10px; bottom:10px; font-size:11px; padding:8px 10px; }
+  html[data-theme="dark"] .ie-map-legend-float{
+    background:rgba(18,32,28,.96);
+    border-color:#2a4039;
+    color:#e7efec;
+  }
+  html[data-theme="dark"] .ie-map-legend-title{ color:#eef6f3; }
+  html[data-theme="dark"] .ie-map-legend-row{ color:#e7efec; }
   .ie-map-clear-float{
     position:absolute; right:14px; bottom:14px; z-index:8;
     border:none; border-radius:999px; padding:10px 14px;
@@ -388,7 +419,7 @@
       <div class="badge" id="veredaBadge">Vereda seleccionada</div>
       <h3 id="veredaNombre"></h3>
       <p id="veredaEspecies" style="margin:0;font-size:13px;color:var(--gris-texto);"></p>
-      <p id="veredaModo" style="display:none;margin:0;font-size:12px;color:#7a4300;line-height:1.45;"></p>
+      <p id="veredaModo" style="display:none;margin:0;font-size:12px;line-height:1.45;"></p>
       <a class="ie-map-link" id="veredaCatalogLink" href="index.html">Ver estas especies en el catálogo →</a>
       <button class="ie-btn" type="button" id="clearSelectionBtn" style="display:none;margin-top:10px;width:100%;">Limpiar selección y ver mapa limpio</button>
     </div>

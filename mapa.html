@@ -372,20 +372,16 @@
       <option value="RESGUARDO">Resguardo</option>
     </select>
 
-    <button class="ie-btn" type="button" id="heatmapToggle" style="width:100%;margin-top:10px">🗺 Resaltado de registros activado</button>
-    <div class="ie-map-legend" id="mapLegend" style="display:none;flex-direction:column;align-items:flex-start;gap:8px">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span style="width:18px;height:14px;border-radius:4px;background:#e6c65a;border:1px solid #c89d1f;display:inline-block;flex:0 0 18px;"></span>
-        <span>Veredas con registros</span>
-      </div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span style="width:18px;height:14px;border-radius:4px;background:#c77700;border:1px solid #7a4300;display:inline-block;flex:0 0 18px;"></span>
-        <span>Vereda de este registro / seleccionada</span>
-      </div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span style="width:18px;height:14px;border-radius:4px;background:#114437;border:1px solid #0d332a;display:inline-block;flex:0 0 18px;opacity:.55;"></span>
-        <span>Sin registros</span>
-      </div>
+    <button class="ie-btn" type="button" id="heatmapToggle" style="width:100%;margin-top:10px">🔥 Mapa de calor activado</button>
+    <div class="ie-map-legend" id="mapLegend" style="display:none">
+      <span>Menos registros</span>
+      <span class="ie-legend-scale" aria-hidden="true">
+        <span style="background:rgba(46,204,113,.12)"></span>
+        <span style="background:rgba(46,204,113,.28)"></span>
+        <span style="background:rgba(46,204,113,.45)"></span>
+        <span style="background:rgba(46,204,113,.65)"></span>
+      </span>
+      <span>Más registros</span>
     </div>
 
     <div class="vereda-info" id="veredaInfo">
@@ -540,9 +536,13 @@
   var embedFixedVeredas = [];    // en modo embebido, las veredas que nunca deben desmarcarse
   var veredasSeleccionadas = []; // veredas actualmente resaltadas (una o varias)
   var allSpecies = [];           // todas las especies cargadas, con su(s) vereda(s)
-  var heatmapOn = true;          // colorea cada vereda según cantidad de registros
+  var heatmapOn = true;          // mapa de calor en verdes (modo general)
   var maxVeredaCount = 1;
   var initialSelection = [];    // selección inicial (ej. desde especie.html?vereda=...)
+  var focusSpeciesKey = '';     // cuando viene de una especie: resaltar solo veredas de esa especie
+  var focusRecordId = '';       // registro específico de esa especie
+  var focusVeredas = [];        // veredas donde hay registros de la especie enfocada
+  var focusCurrentVeredas = []; // veredas del registro específico
 
   // ── CONTEO Y LISTADO DE ESPECIES POR VEREDA (mismo repo que usa index.html / especie.html) ──
   var GH_USER   = 'insecterik';
@@ -624,13 +624,16 @@
       var veredas = Array.isArray(fm.vereda) ? fm.vereda : (fm.vereda ? [fm.vereda] : []);
       veredas = veredas.map(matchVereda).filter(Boolean);
       var imagenes = Array.isArray(fm.imagenes) ? fm.imagenes : (fm.imagenes ? [fm.imagenes] : []);
+      var sci = fm.cientifico || fm.scientificName || '';
+      var speciesKey = (window.IE && IE.slugify) ? IE.slugify(sci || fm.title || fm.name || path) : (sci || fm.title || fm.name || path).toLowerCase();
       return {
-        id: slugifyId(fm.title) + '-' + slugifyId(path),
-        title: fm.title || '(sin nombre)',
-        cientifico: fm.cientifico || '',
+        id: (window.IE && IE.slugify) ? (IE.slugify(fm.title || fm.name || 'especie') + '-' + IE.slugify(path)) : (slugifyId(fm.title) + '-' + slugifyId(path)),
+        speciesKey: speciesKey,
+        title: fm.title || fm.name || '(sin nombre)',
+        cientifico: sci,
         vereda: veredas,
         imagenes: imagenes,
-        fecha: fm.fecha || ''
+        fecha: fm.fecha || fm.date || ''
       };
     });
 
@@ -644,6 +647,7 @@
       return veredaCounts[v];
     }).concat([1]));
     countsReady = true;
+    recalcularFocusVeredas();
     actualizarConteosEnUI();
     actualizarMapaCalor();
 
@@ -707,43 +711,114 @@
     return 0.14 + 0.52 * (count / maxVeredaCount);
   }
 
+  function recalcularFocusVeredas(){
+    focusVeredas = [];
+    if (!focusSpeciesKey) return;
+    var set = {};
+    allSpecies.forEach(function(sp){
+      if ((sp.speciesKey || '') !== focusSpeciesKey) return;
+      (sp.vereda || []).forEach(function(v){
+        if (matchVereda(v)) set[matchVereda(v)] = true;
+      });
+    });
+    focusVeredas = Object.keys(set);
+  }
+
+  function isSpeciesFocusMode(){
+    return !!focusSpeciesKey;
+  }
+
+  function actualizarLeyenda(){
+    var legend = document.getElementById('mapLegend');
+    var floatLegend = document.getElementById('mapLegendFloat');
+    var focus = isSpeciesFocusMode();
+    if (legend) {
+      legend.style.display = countsReady ? 'flex' : 'none';
+      legend.innerHTML = focus
+        ? '<div style="display:flex;align-items:center;gap:8px;">'
+            + '<span style="width:18px;height:14px;border-radius:4px;background:#e3bf45;border:1px solid #b8870b;display:inline-block;flex:0 0 18px;"></span>'
+            + '<span>Otros registros de esta especie</span>'
+          + '</div>'
+          + '<div style="display:flex;align-items:center;gap:8px;">'
+            + '<span style="width:18px;height:14px;border-radius:4px;background:#c77700;border:1px solid #7a4300;display:inline-block;flex:0 0 18px;"></span>'
+            + '<span>Vereda de este registro</span>'
+          + '</div>'
+          + '<div style="display:flex;align-items:center;gap:8px;">'
+            + '<span style="width:18px;height:14px;border-radius:4px;background:#114437;border:1px solid #0d332a;display:inline-block;flex:0 0 18px;opacity:.55;"></span>'
+            + '<span>Sin registro de esta especie</span>'
+          + '</div>'
+        : '<span>Menos registros</span>'
+          + '<span class="ie-legend-scale" aria-hidden="true">'
+          +   '<span style="background:rgba(46,204,113,.12)"></span>'
+          +   '<span style="background:rgba(46,204,113,.28)"></span>'
+          +   '<span style="background:rgba(46,204,113,.45)"></span>'
+          +   '<span style="background:rgba(46,204,113,.65)"></span>'
+          + '</span>'
+          + '<span>Más registros</span>';
+      legend.style.flexDirection = focus ? 'column' : 'row';
+      legend.style.alignItems = focus ? 'flex-start' : 'center';
+    }
+    if (floatLegend) {
+      floatLegend.style.display = (focus && countsReady) ? 'flex' : 'none';
+      floatLegend.innerHTML = '<div class="ie-map-legend-title">Convenciones</div>'
+        + '<div class="ie-map-legend-row"><span class="swatch" style="background:#e3bf45;border-color:#b8870b"></span><span>Otros registros de esta especie</span></div>'
+        + '<div class="ie-map-legend-row"><span class="swatch" style="background:#c77700;border-color:#7a4300"></span><span>Vereda de este registro</span></div>'
+        + '<div class="ie-map-legend-row"><span class="swatch" style="background:#114437;border-color:#0d332a;opacity:.55"></span><span>Sin registro de esta especie</span></div>';
+    }
+    var heatmapBtn = document.getElementById('heatmapToggle');
+    if (heatmapBtn) heatmapBtn.style.display = focus ? 'none' : '';
+  }
+
   function actualizarMapaCalor(){
     var hasSelection = veredasSeleccionadas.length > 0;
+    var focus = isSpeciesFocusMode();
     document.querySelectorAll('#veredas-overlay polygon').forEach(function (poly) {
       var vereda = poly.dataset.vereda;
       var selected = veredasSeleccionadas.indexOf(vereda) !== -1;
       var count = veredaCounts[vereda] || 0;
       var hasRecords = countsReady && count > 0;
 
-      // Los amarillos van por encima del verde base (overlay). Si el resaltado está apagado, no se pintan.
+      if (focus) {
+        var isCurrent = focusCurrentVeredas.indexOf(vereda) !== -1;
+        var isOther = focusVeredas.indexOf(vereda) !== -1;
+        if (isCurrent) {
+          poly.style.fill = '#c77700';
+          poly.style.fillOpacity = '0.94';
+          poly.style.stroke = '#7a4300';
+          poly.style.strokeWidth = '1.9';
+          poly.style.filter = 'drop-shadow(0 0 2px rgba(0,0,0,.35))';
+        } else if (isOther) {
+          poly.style.fill = '#e3bf45';
+          poly.style.fillOpacity = '0.82';
+          poly.style.stroke = '#b8870b';
+          poly.style.strokeWidth = '1.0';
+          poly.style.filter = 'none';
+        } else {
+          poly.style.fill = '';
+          poly.style.fillOpacity = '0';
+          poly.style.stroke = 'none';
+          poly.style.strokeWidth = '';
+          poly.style.filter = 'none';
+        }
+        return;
+      }
+
+      // Modo general: mapa de calor en verdes (como antes)
       if (selected) {
-        // Vereda del registro/especie seleccionada: amarillo más oscuro/quemado
-        poly.style.fill = '#c77700';
-        poly.style.fillOpacity = '0.94';
-        poly.style.stroke = '#7a4300';
-        poly.style.strokeWidth = '1.9';
+        poly.style.fill = '#d97706';
+        poly.style.fillOpacity = '0.88';
+        poly.style.stroke = '#7c3f00';
+        poly.style.strokeWidth = '1.6';
         poly.style.filter = 'drop-shadow(0 0 2px rgba(0,0,0,.35))';
-      } else if (heatmapOn && hasRecords) {
-        // Veredas con registros: amarillo clarito (encima del verde base)
-        poly.style.fill = '#e6c65a';
-        poly.style.fillOpacity = hasSelection ? '0.82' : '0.76';
-        poly.style.stroke = '#bf8f12';
-        poly.style.strokeWidth = '0.9';
-        poly.style.filter = 'none';
       } else {
-        // Sin resaltado o sin registros: se ve el verde base del mapa
         poly.style.fill = '';
-        poly.style.fillOpacity = '0';
+        poly.style.fillOpacity = String(heatOpacity(vereda));
         poly.style.stroke = 'none';
         poly.style.strokeWidth = '';
         poly.style.filter = 'none';
       }
     });
-    var legend = document.getElementById('mapLegend');
-    var show = ((heatmapOn || hasSelection) && countsReady);
-    if (legend) legend.style.display = show ? 'flex' : 'none';
-    var floatLegend = document.getElementById('mapLegendFloat');
-    if (floatLegend) floatLegend.style.display = show ? 'flex' : 'none';
+    actualizarLeyenda();
   }
 
   function actualizarEnlaceCatalogo(veredas){
@@ -772,7 +847,7 @@
   if (heatmapBtn) {
     heatmapBtn.addEventListener('click', function () {
       heatmapOn = !heatmapOn;
-      heatmapBtn.textContent = heatmapOn ? '🗺 Resaltado de registros activado' : '🗺 Resaltado de registros desactivado';
+      heatmapBtn.textContent = heatmapOn ? '🔥 Mapa de calor activado' : '🗺 Mapa de calor desactivado';
       heatmapBtn.classList.toggle('ie-btn-primary', heatmapOn);
       actualizarMapaCalor();
     });
@@ -1008,15 +1083,22 @@
     // Permite limpiar incluso cuando el mapa se abrió desde una especie (modo embebido/fijo).
     initialSelection = [];
     embedFixedVeredas = [];
+    focusSpeciesKey = '';
+    focusRecordId = '';
+    focusVeredas = [];
+    focusCurrentVeredas = [];
     seleccionarVarias([]);
     // Quitar el parámetro de vereda de la URL en vista normal para dejar el mapa "limpio".
     if (!document.body.classList.contains('embed-mode')) {
       try {
         var params = new URLSearchParams(window.location.search);
         params.delete('vereda');
+        params.delete('especie');
+        params.delete('registro');
         history.replaceState(null, '', window.location.pathname + (params.toString() ? '?' + params.toString() : ''));
       } catch (e) {}
     }
+    actualizarMapaCalor();
   }
   var clearBtn = document.getElementById('clearSelectionBtn');
   if (clearBtn) clearBtn.addEventListener('click', limpiarSeleccionMapa);
@@ -1086,12 +1168,14 @@
     });
   });
 
-  // ── Parámetros de URL: ?vereda=NOMBRE&embed=1 ──
+  // ── Parámetros de URL: ?vereda=NOMBRE&embed=1&especie=KEY&registro=ID ──
   // Permite abrir el mapa con una vereda ya resaltada (usado en especie.html vía iframe)
   var urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('embed') === '1') {
     document.body.classList.add('embed-mode');
   }
+  focusSpeciesKey = (urlParams.get('especie') || '').trim().toLowerCase();
+  focusRecordId = (urlParams.get('registro') || '').trim();
   var veredaParam = urlParams.get('vereda');
   if (veredaParam) {
     var candidatas = veredaParam.split(',').map(function(s){ return s.trim(); }).filter(Boolean);
@@ -1100,6 +1184,7 @@
       .filter(Boolean);
     if (veredasMatch.length) {
       initialSelection = veredasMatch.slice();
+      focusCurrentVeredas = veredasMatch.slice();
       seleccionarVarias(veredasMatch);
       // En modo embebido, estas veredas quedan fijas: ningún clic las desmarca
       if (urlParams.get('embed') === '1') embedFixedVeredas = veredasMatch;

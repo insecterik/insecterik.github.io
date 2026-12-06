@@ -1150,8 +1150,11 @@
           var mapaEmbed = document.getElementById('mapaEmbed');
           var mapaVeredaLink = document.getElementById('mapaVeredaLink');
           var veredaParam = encodeURIComponent(sp.vereda.join(','));
-          mapaEmbed.src = 'mapa.html?embed=1&vereda=' + veredaParam;
-          mapaVeredaLink.href = 'mapa.html?vereda=' + veredaParam;
+          var speciesParam = encodeURIComponent(sp.speciesKey || '');
+          var registroParam = encodeURIComponent(sp.id || '');
+          var query = 'vereda=' + veredaParam + '&especie=' + speciesParam + '&registro=' + registroParam;
+          mapaEmbed.src = 'mapa.html?embed=1&' + query;
+          mapaVeredaLink.href = 'mapa.html?' + query;
           mapaCard.style.display = 'block';
         }
 

@@ -532,9 +532,59 @@
   function verBtn(sp){
     var a = document.createElement('a');
     a.className = 'btn-ver';
-    a.href = 'especie.html?id=' + encodeURIComponent(slugify(sp.title) + '-' + slugify(sp.__path));
+    a.href = (window.IE && IE.speciesHref)
+      ? IE.speciesHref(sp)
+      : ('especie.html?id=' + encodeURIComponent(slugify(sp.title) + '-' + slugify(sp.__path)));
     a.textContent = 'Ver';
     return a;
+  }
+
+  // Agrupa los registros de la misma especie y deja un resumen por especie.
+  // Así las listas y sus contadores no duplican especies.
+  function buildSpeciesSummaries(rawSpecies){
+    var records = (rawSpecies || []).map(function(sp){
+      sp.speciesKey = sp.speciesKey || slugify(sp.cientifico || sp.title || '');
+      sp.name = sp.name || sp.title;
+      sp.scientificName = sp.scientificName || sp.cientifico;
+      return sp;
+    });
+    if (window.IE && IE.applyRecordCounts) IE.applyRecordCounts(records);
+    var groups = (window.IE && IE.groupSpeciesRecords)
+      ? IE.groupSpeciesRecords(records)
+      : records.map(function(sp){ return { key: sp.speciesKey, representative: sp, records: [sp] }; });
+
+    return groups.map(function(group){
+      var rep = group.representative;
+      var photos = [];
+      var latestDate = '';
+      var latestTaxon = null;
+
+      group.records.forEach(function(record){
+        var imgs = Array.isArray(record.imagenes) ? record.imagenes : (record.imagenes ? [record.imagenes] : []);
+        imgs.forEach(function(src){ if (src && photos.indexOf(src) === -1) photos.push(src); });
+        if (record.fecha && (!latestDate || new Date(record.fecha) > new Date(latestDate))) {
+          latestDate = record.fecha;
+        }
+        var tx = record.taxonomia || {};
+        var completo = TAXON_KEYS.every(function(k){ return tx[k] && String(tx[k]).trim(); });
+        if (!latestTaxon || completo) latestTaxon = tx;
+      });
+
+      return {
+        id: rep.id,
+        __path: rep.__path,
+        __record: rep,
+        title: rep.title,
+        name: rep.name,
+        cientifico: rep.cientifico,
+        scientificName: rep.scientificName,
+        imagenes: photos,
+        fecha: latestDate || rep.fecha || '',
+        taxonomia: latestTaxon || rep.taxonomia || {},
+        speciesKey: group.key,
+        recordCount: group.records.length
+      };
+    });
   }
 
   function showTable(id){
@@ -664,7 +714,8 @@
 
   // ── MAIN ──
   loadSpeciesData()
-    .then(function(species){
+    .then(function(rawSpecies){
+      var species = buildSpeciesSummaries(rawSpecies);
       renderRecientes(species);
       renderFotos(species);
       renderSinFoto(species);

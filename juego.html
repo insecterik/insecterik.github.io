@@ -1186,7 +1186,9 @@
     });
     if (!correct) button.classList.add('is-wrong');
 
-    var speciesLink = ' <a href="' + IE.speciesUrl(target.id) + '" style="color:var(--verde-texto);font-weight:700">Ver ficha →</a>';
+    var speciesLink = ' <a href="' + (IE.speciesHref ? IE.speciesHref(target) : IE.speciesUrl(target.id)) + '" style="color:var(--verde-texto);font-weight:700">' +
+      ((target.recordCount || 1) > 1 ? 'Ver los ' + target.recordCount + ' registros →' : 'Ver ficha →') +
+    '</a>';
     var details = '<strong>' + esc(target.name) + '</strong>' +
       (target.scientificName ? ' <em>(' + esc(target.scientificName) + ')</em>' : '');
 
@@ -1387,6 +1389,9 @@
   function renderExplorer() {
     var path = state.explorer.path;
     var matching = speciesMatchingPath(path);
+    var matchingGroups = IE.groupSpeciesRecords
+      ? IE.groupSpeciesRecords(matching)
+      : matching.map(function (sp) { return { representative: sp, records: [sp] }; });
     var breadcrumb = $('explorerBreadcrumb');
     breadcrumb.innerHTML = '<span class="ie-explorer-crumb"><button type="button" data-depth="0">Todas</button></span>';
 
@@ -1407,10 +1412,10 @@
     var optionsHtml = '';
     var hasOptions = false;
 
-    if (nextLevel && matching.length) {
+    if (nextLevel && matchingGroups.length) {
       var counts = {};
-      matching.forEach(function (sp) {
-        var value = val(sp, nextLevel.key);
+      matchingGroups.forEach(function (group) {
+        var value = val(group.representative, nextLevel.key);
         if (value) counts[value] = (counts[value] || 0) + 1;
       });
       var values = Object.keys(counts).sort(function (a, b) { return a.localeCompare(b, 'es'); });
@@ -1432,7 +1437,7 @@
 
     var optionsEl = $('explorerOptions');
     optionsEl.innerHTML = optionsHtml +
-      (matching.length ? '<button class="ie-explorer-option" type="button" data-show-species style="background:var(--verde-brillante);border-color:transparent;color:var(--verde-header)">Ver ' + matching.length + (matching.length === 1 ? ' especie' : ' especies') + ' →</button>' : '');
+      (matchingGroups.length ? '<button class="ie-explorer-option" type="button" data-show-species style="background:var(--verde-brillante);border-color:transparent;color:var(--verde-header)">Ver ' + matchingGroups.length + (matchingGroups.length === 1 ? ' especie' : ' especies') + ' →</button>' : '');
 
     optionsEl.querySelectorAll('[data-value]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -1444,7 +1449,7 @@
     if (showBtn) showBtn.addEventListener('click', function () { renderExplorerSpecies(matching); });
 
     var speciesEl = $('explorerSpecies');
-    if (!matching.length) {
+    if (!matchingGroups.length) {
       speciesEl.innerHTML = '<p class="ie-explorer-sub">No hay especies en esta rama.</p>';
     } else if (!hasOptions || path.length >= LEVELS.length) {
       renderExplorerSpecies(matching);
@@ -1454,12 +1459,20 @@
   }
 
   function renderExplorerSpecies(species) {
-    $('explorerSpecies').innerHTML = '<div class="ie-explorer-species">' + species.map(function (sp) {
-      var photo = sp.photos && sp.photos[0];
-      return '<a href="' + IE.speciesUrl(sp.id) + '">' +
+    var groups = IE.groupSpeciesRecords
+      ? IE.groupSpeciesRecords(species)
+      : species.map(function (sp) { return { representative: sp, records: [sp] }; });
+    $('explorerSpecies').innerHTML = '<div class="ie-explorer-species">' + groups.map(function (group) {
+      var sp = group.representative;
+      var photoRecord = group.records.filter(function (r) { return r.photos && r.photos[0]; })[0] || sp;
+      var photo = photoRecord.photos && photoRecord.photos[0];
+      var totalRecords = group.records.length > 1 ? group.records.length : (sp.recordCount || 1);
+      var meta = sp.scientificName || sp.categoryLabel || '';
+      if (totalRecords > 1) meta = totalRecords + ' registros' + (meta ? ' · ' + meta : '');
+      return '<a href="' + (IE.speciesHref ? IE.speciesHref(sp, totalRecords) : IE.speciesUrl(sp.id)) + '">' +
         (photo ? '<img src="' + esc(photo) + '" alt="" loading="lazy">' : '<div class="noimg">🌿</div>') +
         '<strong>' + esc(sp.name) + '</strong>' +
-        '<small>' + esc(sp.scientificName || sp.categoryLabel || '') + '</small>' +
+        '<small>' + esc(meta) + '</small>' +
       '</a>';
     }).join('') + '</div>';
   }

@@ -132,10 +132,15 @@
         return !q || (page.name + ' ' + page.sub + ' ' + page.keywords).toLowerCase().indexOf(q) !== -1;
       });
 
-      var speciesMatches = species.filter(function (sp) {
+      var matchedRecords = species.filter(function (sp) {
         if (!q) return false;
         return (sp.searchText || (sp.name + ' ' + sp.scientificName).toLowerCase()).indexOf(q) !== -1;
-      }).slice(0, 8);
+      });
+      var speciesMatches = (IE.groupSpeciesRecords ? IE.groupSpeciesRecords(matchedRecords) : matchedRecords.map(function (sp) {
+        return { representative: sp, records: [sp] };
+      })).slice(0, 8).map(function (group) {
+        return group.representative;
+      });
 
       var html = '';
       if (speciesMatches.length) {
@@ -144,7 +149,7 @@
           var photo = sp.photos && sp.photos[0];
           html += paletteItemHtml({
             kind: 'species',
-            href: IE.speciesUrl(sp.id),
+            href: IE.speciesHref ? IE.speciesHref(sp) : IE.speciesUrl(sp.id),
             icon: photo ? '<img src="' + IE.escapeHtml(photo) + '" alt="">' : '🌿',
             name: sp.name,
             sub: sp.scientificName || IE.getCategoryPath(sp).join(' › '),
@@ -240,18 +245,21 @@
       species.forEach(function (sp) { byId[sp.id] = sp; });
       var favSpecies = favorites.map(function (id) { return byId[id]; }).filter(Boolean);
       var seenSpecies = seen.map(function (id) { return byId[id]; }).filter(Boolean);
+      var favGroups = IE.groupSpeciesRecords ? IE.groupSpeciesRecords(favSpecies) : favSpecies.map(function (sp) { return { records: [sp] }; });
+      var seenGroups = IE.groupSpeciesRecords ? IE.groupSpeciesRecords(seenSpecies) : seenSpecies.map(function (sp) { return { records: [sp] }; });
+      var catalogGroups = IE.groupSpeciesRecords ? IE.groupSpeciesRecords(species) : species.map(function (sp) { return { records: [sp] }; });
 
       var html = '<div class="ie-notebook">' +
         '<div class="ie-notebook-stats">' +
-          '<div class="ie-notebook-stat"><strong>' + favSpecies.length + '</strong><span>Favoritas</span></div>' +
-          '<div class="ie-notebook-stat"><strong>' + seenSpecies.length + '</strong><span>Vistas</span></div>' +
-          '<div class="ie-notebook-stat"><strong>' + species.length + '</strong><span>En el catálogo</span></div>' +
+          '<div class="ie-notebook-stat"><strong>' + favGroups.length + '</strong><span>Favoritas</span></div>' +
+          '<div class="ie-notebook-stat"><strong>' + seenGroups.length + '</strong><span>Vistas</span></div>' +
+          '<div class="ie-notebook-stat"><strong>' + catalogGroups.length + '</strong><span>En el catálogo</span></div>' +
         '</div>' +
         '<div class="ie-notebook-actions">' +
           '<button class="ie-btn" type="button" data-notebook="export">⬇ Exportar mi libreta</button>' +
           '<button class="ie-btn ie-btn-ghost" type="button" data-notebook="clear">Borrar libreta</button>' +
         '</div>' +
-        progressHtml(seenSpecies.length, species.length) +
+        progressHtml(seenGroups.length, catalogGroups.length) +
         '<h3>★ Favoritas</h3>' +
         (favSpecies.length ? IE.speciesListHtml(favSpecies) : '<div class="ie-notebook-empty">Marca el corazón de una especie para guardarla aquí.</div>') +
         '<h3>✓ Vistas</h3>' +
@@ -296,13 +304,16 @@
         IE.toast('Todavía no hay especies cargadas');
         return;
       }
+      var uniqueSpecies = IE.groupSpeciesRecords ? IE.groupSpeciesRecords(species).map(function (group) {
+        return group.representative;
+      }) : species;
       var dialog = IE.modal({
         title: 'Descubre una especie',
         subtitle: 'Una pequeña sorpresa del catálogo de Tibirita',
         html: '<div class="ie-random" data-random-body></div>',
-        onOpen: function (overlay) { drawRandom(species, overlay); }
+        onOpen: function (overlay) { drawRandom(uniqueSpecies, overlay); }
       });
-      dialog.element._randomSpecies = species;
+      dialog.element._randomSpecies = uniqueSpecies;
     });
   }
 
@@ -325,7 +336,9 @@
         (sp.scientificName ? '<p class="sci">' + IE.escapeHtml(sp.scientificName) + '</p>' : '') +
         '<p>' + IE.escapeHtml(sp.description || 'Una especie registrada en el catálogo de biodiversidad de Tibirita.') + '</p>' +
         '<div class="ie-random-actions">' +
-          '<a class="ie-btn ie-btn-primary" href="' + IE.speciesUrl(sp.id) + '">Ver ficha completa →</a>' +
+          '<a class="ie-btn ie-btn-primary" href="' + (IE.speciesHref ? IE.speciesHref(sp) : IE.speciesUrl(sp.id)) + '">' +
+            ((sp.recordCount || 1) > 1 ? 'Ver los ' + sp.recordCount + ' registros →' : 'Ver ficha completa →') +
+          '</a>' +
           '<button class="ie-btn" type="button" data-random-again>🎲 Otra especie</button>' +
           '<button class="ie-btn ie-btn-ghost" type="button" data-random-fav>' + (IE.notebook.isFavorite(sp.id) ? '♥ En favoritas' : '♡ Guardar en favoritas') + '</button>' +
         '</div>' +
@@ -394,13 +407,19 @@
     if (!footer) return;
 
     getAppSpecies().then(function (species) {
-      var related = species.filter(function (item) {
-        return item.id !== sp.id && item.categoryLabel && item.categoryLabel === sp.categoryLabel;
+      var currentKey = sp.speciesKey || (IE.slugify ? IE.slugify(sp.scientificName || sp.name || sp.id) : sp.id);
+      var candidates = IE.groupSpeciesRecords ? IE.groupSpeciesRecords(species).map(function (group) {
+        return group.representative;
+      }) : species;
+      var related = candidates.filter(function (item) {
+        var key = item.speciesKey || (IE.slugify ? IE.slugify(item.scientificName || item.name || item.id) : item.id);
+        return key !== currentKey && item.categoryLabel && item.categoryLabel === sp.categoryLabel;
       });
       if (related.length < 4) {
         var group = sp.grupo || sp.subgrupo || sp.reino;
-        var extra = species.filter(function (item) {
-          return item.id !== sp.id && related.indexOf(item) === -1 &&
+        var extra = candidates.filter(function (item) {
+          var key = item.speciesKey || (IE.slugify ? IE.slugify(item.scientificName || item.name || item.id) : item.id);
+          return key !== currentKey && related.indexOf(item) === -1 &&
             (group ? item.grupo === group || item.subgrupo === group || item.reino === group : true);
         });
         related = related.concat(extra);
@@ -412,7 +431,7 @@
       section.innerHTML = '<h2>También te puede interesar</h2><div class="ie-related-grid">' +
         related.map(function (item) {
           var photo = item.photos && item.photos[0];
-          return '<a class="ie-related-card" href="' + IE.speciesUrl(item.id) + '">' +
+          return '<a class="ie-related-card" href="' + (IE.speciesHref ? IE.speciesHref(item) : IE.speciesUrl(item.id)) + '">' +
             (photo ? '<img src="' + IE.escapeHtml(photo) + '" alt="" loading="lazy">' : '<div class="ie-related-noimg">🌿</div>') +
             '<strong>' + IE.escapeHtml(item.name) + '</strong>' +
             '<small>' + IE.escapeHtml(item.scientificName || item.categoryLabel || '') + '</small>' +

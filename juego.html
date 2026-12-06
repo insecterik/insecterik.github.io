@@ -839,26 +839,31 @@
     return (sp.speciesKey || IE.slugify(sp.scientificName || sp.name || sp.id || '')).toLowerCase();
   }
 
-  // Agrupa por especie y elige UN representante al azar por especie.
-  // Así las especies con varios registros sí entran al juego (con uno de sus
-  // registros a la vez) y nunca se repiten dos registros de la misma especie
-  // en la misma pregunta u opciones.
-  function uniqueSpeciesPool(list) {
+  // Agrupa los registros por especie. Cada grupo conserva todos sus
+  // registros, pero en el juego se usará solo uno a la vez.
+  function groupSpeciesPool(list) {
     var groups = {};
     var order = [];
     (list || []).forEach(function (sp) {
       var key = speciesGameKey(sp);
       if (!key) return;
       if (!groups[key]) {
-        groups[key] = [];
+        groups[key] = { key: key, records: [] };
         order.push(key);
       }
-      groups[key].push(sp);
+      groups[key].records.push(sp);
     });
-    return shuffle(order).map(function (key) {
-      var group = groups[key];
-      return group[Math.floor(Math.random() * group.length)];
-    });
+    return order.map(function (key) { return groups[key]; });
+  }
+
+  // Elige UN registro al azar dentro de una especie.
+  function pickSpeciesRecord(group) {
+    return group.records[Math.floor(Math.random() * group.records.length)];
+  }
+
+  // Un representante al azar por especie (para opciones y memoria).
+  function uniqueSpeciesPool(list) {
+    return shuffle(groupSpeciesPool(list)).map(pickSpeciesRecord);
   }
 
   function buildOptions(target) {
@@ -879,10 +884,49 @@
   }
 
   function buildRoute(map) {
-    var pool = uniqueSpeciesPool(state.species.filter(hasPhoto));
-    if (!pool.length) pool = uniqueSpeciesPool(state.species.slice());
-    var length = Math.min(map.stops.length, pool.length);
-    return shuffle(pool).slice(0, length).map(function (target, index) {
+    // Agrupa por especie contando todos sus registros, pero para la parada
+    // solo se puede elegir un registro que tenga foto.
+    var groups = groupSpeciesPool(state.species).map(function (group) {
+      var playable = group.records.filter(hasPhoto);
+      if (!playable.length) return null;
+      return { key: group.key, records: playable, totalRecords: group.records.length };
+    }).filter(Boolean);
+    if (!groups.length) groups = groupSpeciesPool(state.species.slice());
+
+    var length = Math.min(map.stops.length, groups.length);
+    var shuffledGroups = shuffle(groups);
+    var chosenGroups = [];
+    var used = {};
+
+    function takeGroup(group) {
+      if (!group || used[group.key] || chosenGroups.length >= length) return;
+      used[group.key] = true;
+      chosenGroups.push(group);
+    }
+
+    // Las especies con varios registros entran siempre que quepan en la ruta,
+    // así no quedan fuera solo por azar.
+    var multi = shuffledGroups.filter(function (group) { return group.totalRecords > 1; });
+    multi.forEach(takeGroup);
+
+    // Completar la ruta con especies distintas. Las que tienen más registros
+    // pesan más, pero cada especie ocupa una sola parada.
+    var rest = shuffledGroups.filter(function (group) { return !used[group.key]; });
+    while (chosenGroups.length < length && rest.length) {
+      var totalWeight = 0;
+      rest.forEach(function (group) { totalWeight += group.totalRecords; });
+      var pick = Math.random() * totalWeight;
+      var index = 0;
+      for (; index < rest.length; index++) {
+        pick -= rest[index].totalRecords;
+        if (pick <= 0) break;
+      }
+      if (index >= rest.length) index = rest.length - 1;
+      takeGroup(rest.splice(index, 1)[0]);
+    }
+
+    return chosenGroups.map(function (group, index) {
+      var target = pickSpeciesRecord(group);
       var stop = map.stops[index];
       return {
         species: target,

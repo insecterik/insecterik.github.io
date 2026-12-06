@@ -119,6 +119,17 @@
     flex-shrink:0;
   }
   .vereda-btn.activa .vereda-btn-count{ color:rgba(255,255,255,.85); }
+  .ie-map-legend-float{
+    position:absolute; left:14px; bottom:14px; z-index:8;
+    background:rgba(255,255,255,.94); border:1px solid #dbe7df; border-radius:12px;
+    padding:10px 12px; box-shadow:0 6px 18px rgba(0,0,0,.12);
+    display:none; flex-direction:column; align-items:flex-start; gap:7px;
+    font-size:12px; color:#35524d; margin:0;
+  }
+  .ie-map-legend-title{ font-weight:800; color:#16332f; font-size:11px; text-transform:uppercase; letter-spacing:.4px; }
+  .ie-map-legend-row{ display:flex; align-items:center; gap:8px; }
+  .ie-map-legend-float .swatch{ width:18px; height:14px; border-radius:4px; border:1px solid #d4a72c; display:inline-block; flex:0 0 18px; }
+  body.embed-mode .ie-map-legend-float{ left:10px; bottom:10px; font-size:11px; padding:8px 10px; }
 
   /* ── MAPA ── */
   .mapa-wrap{
@@ -139,10 +150,10 @@
   }
   #mapasvg polygon{
     cursor:pointer;
-    transition:fill-opacity .25s;
+    transition:fill-opacity .25s, filter .2s;
   }
-  #mapasvg polygon:hover{
-    fill-opacity:0.35 !important;
+  #veredas-overlay polygon:hover{
+    filter: brightness(1.03);
   }
 
   .vereda-tooltip{
@@ -353,16 +364,20 @@
       <option value="RESGUARDO">Resguardo</option>
     </select>
 
-    <button class="ie-btn" type="button" id="heatmapToggle" style="width:100%;margin-top:10px">🔥 Mapa de calor activado</button>
-    <div class="ie-map-legend" id="mapLegend" style="display:none">
-      <span>Menos registros</span>
-      <span class="ie-legend-scale" aria-hidden="true">
-        <span style="background:rgba(46,204,113,.12)"></span>
-        <span style="background:rgba(46,204,113,.28)"></span>
-        <span style="background:rgba(46,204,113,.45)"></span>
-        <span style="background:rgba(46,204,113,.65)"></span>
-      </span>
-      <span>Más registros</span>
+    <button class="ie-btn" type="button" id="heatmapToggle" style="width:100%;margin-top:10px">🗺 Resaltado de registros activado</button>
+    <div class="ie-map-legend" id="mapLegend" style="display:none;flex-direction:column;align-items:flex-start;gap:8px">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="width:18px;height:14px;border-radius:4px;background:#f6de7a;border:1px solid #d4a72c;display:inline-block;flex:0 0 18px;"></span>
+        <span>Veredas con registros</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="width:18px;height:14px;border-radius:4px;background:#c77700;border:1px solid #7a4300;display:inline-block;flex:0 0 18px;"></span>
+        <span>Vereda de este registro / seleccionada</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="width:18px;height:14px;border-radius:4px;background:#114437;border:1px solid #0d332a;display:inline-block;flex:0 0 18px;opacity:.55;"></span>
+        <span>Sin registros</span>
+      </div>
     </div>
 
     <div class="vereda-info" id="veredaInfo">
@@ -472,6 +487,12 @@
       <div class="vereda-tooltip" id="tooltip">
         <div class="tooltip-nombre" id="tooltipNombre"></div>
         <div class="tooltip-fotos" id="tooltipFotos"></div>
+      </div>
+      <div class="ie-map-legend ie-map-legend-float" id="mapLegendFloat" style="display:none">
+        <div class="ie-map-legend-title">Convenciones</div>
+        <div class="ie-map-legend-row"><span class="swatch" style="background:#f6de7a;border-color:#d4a72c"></span><span>Veredas con registros</span></div>
+        <div class="ie-map-legend-row"><span class="swatch" style="background:#c77700;border-color:#7a4300"></span><span>Vereda de este registro</span></div>
+        <div class="ie-map-legend-row"><span class="swatch" style="background:#114437;border-color:#0d332a;opacity:.55"></span><span>Sin registros</span></div>
       </div>
     </div>
   </div>
@@ -675,25 +696,42 @@
   }
 
   function actualizarMapaCalor(){
+    var hasSelection = veredasSeleccionadas.length > 0;
     document.querySelectorAll('#veredas-overlay polygon').forEach(function (poly) {
       var vereda = poly.dataset.vereda;
       var selected = veredasSeleccionadas.indexOf(vereda) !== -1;
+      var count = veredaCounts[vereda] || 0;
+      var hasRecords = countsReady && count > 0;
+
+      // Los amarillos van por encima del verde base (overlay). Si el resaltado está apagado, no se pintan.
       if (selected) {
-        // Amarillo quemado para resaltar la(s) vereda(s) seleccionada(s) (ej. desde especie.html)
-        poly.style.fill = '#d97706';
-        poly.style.fillOpacity = '0.88';
-        poly.style.stroke = '#7c3f00';
-        poly.style.strokeWidth = '1.6';
+        // Vereda del registro/especie seleccionada: amarillo más oscuro/quemado
+        poly.style.fill = '#c77700';
+        poly.style.fillOpacity = '0.94';
+        poly.style.stroke = '#7a4300';
+        poly.style.strokeWidth = '1.9';
         poly.style.filter = 'drop-shadow(0 0 2px rgba(0,0,0,.35))';
+      } else if (heatmapOn && hasRecords) {
+        // Veredas con registros: amarillo clarito (encima del verde base)
+        poly.style.fill = '#f6de7a';
+        poly.style.fillOpacity = hasSelection ? '0.78' : '0.72';
+        poly.style.stroke = '#d4a72c';
+        poly.style.strokeWidth = '0.9';
+        poly.style.filter = 'none';
       } else {
+        // Sin resaltado o sin registros: se ve el verde base del mapa
         poly.style.fill = '';
-        poly.style.fillOpacity = String(heatOpacity(vereda));
+        poly.style.fillOpacity = '0';
         poly.style.stroke = 'none';
         poly.style.strokeWidth = '';
+        poly.style.filter = 'none';
       }
     });
     var legend = document.getElementById('mapLegend');
-    if (legend) legend.style.display = countsReady && heatmapOn ? 'flex' : 'none';
+    var show = ((heatmapOn || hasSelection) && countsReady);
+    if (legend) legend.style.display = show ? 'flex' : 'none';
+    var floatLegend = document.getElementById('mapLegendFloat');
+    if (floatLegend) floatLegend.style.display = show ? 'flex' : 'none';
   }
 
   function actualizarEnlaceCatalogo(veredas){
@@ -722,7 +760,7 @@
   if (heatmapBtn) {
     heatmapBtn.addEventListener('click', function () {
       heatmapOn = !heatmapOn;
-      heatmapBtn.textContent = heatmapOn ? '🔥 Mapa de calor activado' : '🗺 Mapa de calor desactivado';
+      heatmapBtn.textContent = heatmapOn ? '🗺 Resaltado de registros activado' : '🗺 Resaltado de registros desactivado';
       heatmapBtn.classList.toggle('ie-btn-primary', heatmapOn);
       actualizarMapaCalor();
     });

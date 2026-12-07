@@ -6,7 +6,7 @@ grupo: Invertebrados
 subgrupo: Insectos
 categoria: Lepidópteros
 subcategoria: Mariposas diurnas
-fecha: 2026-09-27T11:00:00.000-05:00
+fecha: 2026-09-27T11:50:00.000-05:00
 ubicacion: Tomada cerca al Alto de las imágenes
 vereda:
   - CAÑADAS

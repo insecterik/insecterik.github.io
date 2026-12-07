@@ -85,26 +85,16 @@
       var seen = this.getSeen();
       var byId = {};
       (species || []).forEach(function (sp) { byId[sp.id] = sp; });
-      function uniqueLines(ids, mark) {
-        var used = {};
-        var lines = [];
-        ids.forEach(function (id) {
-          var sp = byId[id];
-          var key = sp ? (sp.speciesKey || slugify(sp.scientificName || sp.name || sp.id)) : id;
-          if (used[key]) return;
-          used[key] = true;
-          lines.push(mark + ' ' + (sp ? sp.name + (sp.scientificName ? ' (' + sp.scientificName + ')' : '') : id));
-        });
-        return lines;
+      function line(id, mark) {
+        var sp = byId[id];
+        return mark + ' ' + (sp ? sp.name + (sp.scientificName ? ' (' + sp.scientificName + ')' : '') : id);
       }
-      var favLines = uniqueLines(favs, '★');
-      var seenLines = uniqueLines(seen, '✓');
       var out = ['Mi libreta de campo · InsectErik', ''];
-      out.push('Favoritas (' + favLines.length + ')');
-      favLines.forEach(function (line) { out.push(line); });
+      out.push('Favoritas (' + favs.length + ')');
+      favs.forEach(function (id) { out.push(line(id, '★')); });
       out.push('');
-      out.push('Vistas (' + seenLines.length + ')');
-      seenLines.forEach(function (line) { out.push(line); });
+      out.push('Vistas (' + seen.length + ')');
+      seen.forEach(function (id) { out.push(line(id, '✓')); });
       return out.join('\n');
     }
   };
@@ -438,32 +428,10 @@
     return species;
   }
 
-  function speciesKeyOf(sp) {
-    return (sp && (sp.speciesKey || slugify(sp.scientificName || sp.name || sp.id || ''))) || '';
-  }
-
-  // Añade a cada registro el total de registros de su misma especie.
-  // Se usa para contar y enlazar especies agrupadas en todo el sitio.
-  function applyRecordCounts(list) {
-    var counts = {};
-    (list || []).forEach(function (sp) {
-      var key = speciesKeyOf(sp);
-      if (!key) return;
-      counts[key] = (counts[key] || 0) + 1;
-    });
-    (list || []).forEach(function (sp) {
-      var key = speciesKeyOf(sp);
-      sp.recordCount = key ? (counts[key] || 1) : 1;
-    });
-    return list;
-  }
-
   function normalizeSpeciesList(rawList) {
-    var list = (Array.isArray(rawList) ? rawList : []).map(function (item) {
+    return sortByDate((Array.isArray(rawList) ? rawList : []).map(function (item) {
       return normalizeSpecies(item, item && (item.__path || item.path) || '');
-    }).filter(Boolean);
-    applyRecordCounts(list);
-    return sortByDate(list);
+    }).filter(Boolean));
   }
 
   function loadSpeciesFromData(options) {
@@ -502,7 +470,6 @@
       })
       .then(function (list) {
         var species = sortByDate(list.filter(Boolean));
-        applyRecordCounts(species);
         if (species.length) writeCache(species);
         return species;
       });
@@ -591,17 +558,10 @@
     if (!species || !species.length) {
       return '<p class="ie-notebook-empty">No hay especies para mostrar.</p>';
     }
-    var groups = groupSpeciesRecords(species);
-    return '<div class="ie-species-list">' + groups.map(function (group) {
-      var sp = group.representative;
-      var photoRecord = group.records.filter(function (r) { return r.photos && r.photos[0]; })[0] || sp;
-      var photo = photoRecord.photos && photoRecord.photos[0];
+    return '<div class="ie-species-list">' + species.map(function (sp) {
+      var photo = sp.photos && sp.photos[0];
       var meta = sp.recordLabel || sp.scientificName || sp.categoryLabel || '';
-      var totalRecords = group.records.length > 1 ? group.records.length : (sp.recordCount || 1);
-      if (totalRecords > 1) {
-        meta = totalRecords + ' registros' + (meta ? ' · ' + meta : '');
-      }
-      return '<a class="ie-species-item" href="' + speciesHref(sp, totalRecords) + '">' +
+      return '<a class="ie-species-item" href="especie.html?id=' + encodeURIComponent(sp.id) + '">' +
         (photo
           ? '<img src="' + escapeHtml(photo) + '" alt="" loading="lazy">'
           : '<span class="ie-species-noimg">🌿</span>') +
@@ -612,10 +572,9 @@
   }
 
   function showSpeciesList(title, species, subtitle) {
-    var groups = groupSpeciesRecords(species);
     return modal({
       title: title,
-      subtitle: subtitle || (groups.length + (groups.length === 1 ? ' especie' : ' especies')),
+      subtitle: subtitle || (species.length + (species.length === 1 ? ' especie' : ' especies')),
       html: speciesListHtml(species)
     });
   }
@@ -683,20 +642,6 @@
     return 'registros.html?sp=' + encodeURIComponent(key);
   }
 
-  // Enlace de una especie: si tiene varios registros, lleva a la lista
-  // completa de registros de esa misma especie.
-  function speciesHref(sp, recordCount) {
-    if (!sp) return '#';
-    var key = speciesKeyOf(sp);
-    var count = recordCount == null ? (sp.recordCount || 0) : recordCount;
-    if (key && count > 1) return recordsUrl(key);
-    return speciesUrl(sp.id);
-  }
-
-  function countUniqueSpecies(list) {
-    return groupSpeciesRecords(list).length;
-  }
-
   var IE = {
     GH_API: GH_API,
     GH_RAW: GH_RAW,
@@ -717,10 +662,6 @@
     groupSpeciesRecords: groupSpeciesRecords,
     getSpeciesRecords: getSpeciesRecords,
     recordsUrl: recordsUrl,
-    speciesHref: speciesHref,
-    countUniqueSpecies: countUniqueSpecies,
-    applyRecordCounts: applyRecordCounts,
-    speciesKeyOf: speciesKeyOf,
     loadData: loadData,
     loadSpecies: loadSpecies,
     clearDataCache: function () {

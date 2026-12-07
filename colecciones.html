@@ -421,7 +421,7 @@
   }
 
   function buildSpecies(rawEspecies) {
-    var list = rawEspecies.map(function (sp) {
+    return rawEspecies.map(function (sp) {
       var imagenes = Array.isArray(sp.imagenes) ? sp.imagenes
                    : (sp.imagenes ? [sp.imagenes] : []);
       return {
@@ -429,12 +429,9 @@
         name: sp.title || '(sin nombre)',
         scientificName: sp.cientifico || '',
         description: sp.descripcion || '',
-        photos: imagenes,
-        speciesKey: slugify(sp.cientifico || sp.title || '')
+        photos: imagenes
       };
     });
-    if (window.IE && IE.applyRecordCounts) IE.applyRecordCounts(list);
-    return list;
   }
 
   // ── LEER ?id= DE LA URL ──
@@ -468,20 +465,12 @@
       }
 
       // Relacionar cada nombre guardado en la colección con la especie real (por nombre, normalizado)
-      var matchedSpecies = [];
-      var seenSpecies = {};
-      collection.especiesNames
+      var matchedSpecies = collection.especiesNames
         .map(function (name) {
           var slug = slugify(name);
           return species.find(function (sp) { return slugify(sp.name) === slug; });
         })
-        .filter(Boolean)
-        .forEach(function (sp) {
-          var key = sp.speciesKey || sp.id;
-          if (seenSpecies[key]) return;
-          seenSpecies[key] = true;
-          matchedSpecies.push(sp);
-        });
+        .filter(Boolean);
 
       renderCollection(collection, matchedSpecies);
     })
@@ -553,10 +542,7 @@
       if (sp.scientificName) {
         html += '<p class="scientific">' + sp.scientificName + '</p>';
       }
-      var speciesLink = (window.IE && IE.speciesHref) ? IE.speciesHref(sp) : ('especie.html?id=' + encodeURIComponent(sp.id));
-      html += '<a class="discover-link" href="' + speciesLink + '">' +
-        ((sp.recordCount || 1) > 1 ? 'Ver los ' + sp.recordCount + ' registros &rsaquo;' : 'Descubrir más &rsaquo;') +
-      '</a>';
+      html += '<a class="discover-link" href="especie.html?id=' + encodeURIComponent(sp.id) + '">Descubrir más &rsaquo;</a>';
       html += '</div>';
 
       if (mainPhoto) {

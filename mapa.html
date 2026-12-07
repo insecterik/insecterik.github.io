@@ -672,18 +672,10 @@
       };
     });
 
-    if (window.IE && IE.applyRecordCounts) IE.applyRecordCounts(allSpecies);
-
-    // Contar especies únicas por vereda (varios registros = una sola especie).
-    var especiesPorVereda = {};
     allSpecies.forEach(function(sp){
       sp.vereda.forEach(function(v){
-        if (!especiesPorVereda[v]) especiesPorVereda[v] = {};
-        especiesPorVereda[v][sp.speciesKey] = true;
+        veredaCounts[v] = (veredaCounts[v] || 0) + 1;
       });
-    });
-    Object.keys(especiesPorVereda).forEach(function(v){
-      veredaCounts[v] = Object.keys(especiesPorVereda[v]).length;
     });
 
     maxVeredaCount = Math.max.apply(null, Object.keys(veredaCounts).map(function (v) {
@@ -937,19 +929,6 @@
     });
   }
 
-  // Cuenta especies únicas (no registros) en una o varias veredas.
-  function contarEspeciesEnVeredas(veredas){
-    if (!allSpecies || !allSpecies.length) {
-      return (veredas || []).reduce(function(sum, v){ return sum + (veredaCounts[v] || 0); }, 0);
-    }
-    var vistas = {};
-    allSpecies.forEach(function(sp){
-      var coincide = sp.vereda.some(function(v){ return (veredas || []).indexOf(v) !== -1; });
-      if (coincide) vistas[sp.speciesKey || sp.id] = true;
-    });
-    return Object.keys(vistas).length;
-  }
-
   function actualizarConteosEnUI(){
     // Botones de la lista lateral
     document.querySelectorAll('.vereda-btn').forEach(function(b){
@@ -961,7 +940,7 @@
       if (veredasSeleccionadas.length === 1) {
         especiesEl.textContent = textoConteo(veredasSeleccionadas[0]);
       } else {
-        var total = contarEspeciesEnVeredas(veredasSeleccionadas);
+        var total = veredasSeleccionadas.reduce(function(sum, v){ return sum + (veredaCounts[v] || 0); }, 0);
         especiesEl.textContent = total + (total === 1 ? ' especie' : ' especies');
       }
     }
@@ -1042,7 +1021,7 @@
       if (badge) badge.textContent = cameFromRecord ? 'Vereda de este registro' : 'Vereda seleccionada';
     } else {
       nombre.textContent = veredas.map(capitalize).join(', ');
-      var total = contarEspeciesEnVeredas(veredas);
+      var total = veredas.reduce(function(sum, v){ return sum + (veredaCounts[v] || 0); }, 0);
       especiesEl.textContent = countsReady ? (total + (total === 1 ? ' especie' : ' especies')) : '';
       select.value = '';
       if (badge) badge.textContent = cameFromRecord ? 'Veredas de este registro' : 'Veredas seleccionadas';
@@ -1101,16 +1080,6 @@
     especiesFiltradasActuales = allSpecies.filter(function(sp){
       return sp.vereda.some(function(v){ return veredas.indexOf(v) !== -1; });
     });
-    // Una sola tarjeta por especie aunque tenga varios registros.
-    (function(){
-      var seen = {};
-      especiesFiltradasActuales = especiesFiltradasActuales.filter(function(sp){
-        var key = sp.speciesKey || sp.id;
-        if (seen[key]) return false;
-        seen[key] = true;
-        return true;
-      });
-    })();
     especiesMostradas = 0;
     grid.innerHTML = '';
     section.style.display = 'block';
@@ -1150,7 +1119,7 @@
   function crearEspecieCard(sp){
     var a = document.createElement('a');
     a.className = 'especie-card';
-    a.href = (window.IE && IE.speciesHref) ? IE.speciesHref(sp) : ('especie.html?id=' + encodeURIComponent(sp.id));
+    a.href = 'especie.html?id=' + encodeURIComponent(sp.id);
 
     var foto = document.createElement('div');
     if (sp.imagenes.length) {
@@ -1222,20 +1191,13 @@
 
   // Últimas especies de una vereda, más recientes primero (por fecha de observación)
   function ultimasEspeciesDeVereda(vereda){
-    var ordenadas = allSpecies
+    return allSpecies
       .filter(function(sp){ return sp.vereda.indexOf(vereda) !== -1; })
       .sort(function(a, b){
         var da = a.fecha ? new Date(a.fecha).getTime() : -Infinity;
         var db = b.fecha ? new Date(b.fecha).getTime() : -Infinity;
         return db - da;
       });
-    var seen = {};
-    return ordenadas.filter(function(sp){
-      var key = sp.speciesKey || sp.id;
-      if (seen[key]) return false;
-      seen[key] = true;
-      return true;
-    });
   }
 
   function renderTooltipFotos(vereda){

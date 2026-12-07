@@ -1592,8 +1592,6 @@
         return db - da;
       });
 
-      if (window.IE && IE.applyRecordCounts) IE.applyRecordCounts(species);
-
       DB = { categories: categories, species: species };
 
       // Puente para las mejoras interactivas (libreta, buscador global, juego…)
@@ -1764,13 +1762,6 @@
     return DB.species.filter(function (sp) { return ids.indexOf(sp.categoryId) !== -1; });
   }
 
-  function speciesGroups() {
-    if (window.IE && IE.groupSpeciesRecords) return IE.groupSpeciesRecords(DB.species);
-    return DB.species.map(function (sp) {
-      return { key: sp.speciesKey || sp.id, representative: sp, records: [sp] };
-    });
-  }
-
   function matchesFilters(sp) {
     if (filters.q) {
       var q = filters.q.trim().toLowerCase();
@@ -1871,11 +1862,8 @@
   function updateNotebookProgress() {
     var container = document.getElementById('catalogProgress');
     if (!container || !window.IE) return;
-    var groups = speciesGroups();
-    var total = groups.length;
-    var seen = groups.filter(function (group) {
-      return group.records.some(function (sp) { return IE.notebook.isSeen(sp.id); });
-    }).length;
+    var total = DB.species.length;
+    var seen = DB.species.filter(function (sp) { return IE.notebook.isSeen(sp.id); }).length;
     var pct = total ? Math.round(seen / total * 100) : 0;
     container.innerHTML =
       '<div class="ie-progress-bar"><span style="width:' + pct + '%"></span></div>' +
@@ -1926,7 +1914,7 @@
   // ── HERO STATS ───────────────────────────
   function renderHeroStats() {
     var container = document.getElementById('heroStats');
-    var total = speciesGroups().length;
+    var total = DB.species.length;
     var html = '<div><strong>' + total + '</strong> especies registradas</div>';
 
     // Stats por categoría raíz
@@ -1951,7 +1939,7 @@
     // Enlace "Todas"
     html += '<div class="cat-group">' +
       '<button class="cat-toggle open" data-id="__all__">' +
-      '<span class="cat-name">Todas las especies<span class="count">' + speciesGroups().length + '</span></span>' +
+      '<span class="cat-name">Todas las especies<span class="count">' + DB.species.length + '</span></span>' +
       '</button></div>';
 
     // Nodos raíz (sin padre) de cualquier nivel: reino, o grupo/subgrupo/categoría/subcategoría
@@ -1970,9 +1958,7 @@
   function renderCategoryNode(node, depth) {
     if (depth > 6) return ''; // protección contra ciclos
     var children = DB.categories.filter(function (c) { return c.parentId === node.id; });
-    var directGroups = speciesGroups().filter(function (group) {
-      return group.representative.categoryId === node.id;
-    });
+    var directSpecies = DB.species.filter(function (s) { return s.categoryId === node.id; });
     var totalCount = countSpeciesDeep(node.id);
 
     var toggleClass = depth === 0 ? 'cat-toggle' : 'subcat-toggle depth-' + Math.min(depth, 4);
@@ -1994,11 +1980,9 @@
       html += renderCategoryNode(child, depth + 1);
     });
 
-    // Especies que pertenecen directamente a este nodo (una entrada por especie)
-    directGroups.forEach(function (group) {
-      var sp = group.representative;
-      var href = (window.IE && IE.speciesHref) ? IE.speciesHref(sp) : ('especie.html?id=' + encodeURIComponent(sp.id));
-      html += '<a href="' + href + '" class="' + linkClass + '" data-species-id="' + sp.id + '">' + sp.name + '</a>';
+    // Especies que pertenecen directamente a este nodo
+    directSpecies.forEach(function (sp) {
+      html += '<a href="especie.html?id=' + encodeURIComponent(sp.id) + '" class="' + linkClass + '" data-species-id="' + sp.id + '">' + sp.name + '</a>';
     });
 
     html += '</div></div>'; // lista + grupo
@@ -2347,22 +2331,11 @@
   function renderGallery(species) {
     var gallery = document.getElementById('gallery');
     var groups = (window.IE && IE.groupSpeciesRecords) ? IE.groupSpeciesRecords(species) : species.map(function (sp) { return { representative: sp, records: [sp] }; });
-
-    // Si el filtro solo hizo coincidir un registro de una especie con varios,
-    // recuperar todos sus registros para mostrarla como una sola especie.
-    groups.forEach(function (group) {
-      var first = group.records[0];
-      if (first && (first.recordCount || 0) > 1 && window.IE && IE.getSpeciesRecords) {
-        var all = IE.getSpeciesRecords(DB.species, group.key);
-        if (all.length) {
-          group.records = all;
-          group.representative = all[0];
-        }
-      }
-    });
-
+    var totalRecords = species.length;
     var totalSpecies = groups.length;
-    var countLabel = totalSpecies + ' especie' + (totalSpecies !== 1 ? 's' : '') + ' en total';
+    var countLabel = totalSpecies + ' especie' + (totalSpecies !== 1 ? 's' : '');
+    if (totalRecords !== totalSpecies) countLabel += ' · ' + totalRecords + ' registro' + (totalRecords !== 1 ? 's' : '');
+    countLabel += ' en total';
     document.getElementById('totalCount').textContent = countLabel;
 
     if (!groups.length) {
@@ -2394,10 +2367,7 @@
   }
 
   function countSpeciesDeep(catId) {
-    var ids = getAllDescendantIds(catId);
-    return speciesGroups().filter(function (group) {
-      return ids.indexOf(group.representative.categoryId) !== -1;
-    }).length;
+    return DB.species.filter(function (s) { return getAllDescendantIds(catId).includes(s.categoryId); }).length;
   }
 
   function getCatPath(catId) {

@@ -424,8 +424,6 @@
   'use strict';
 
   var species = [];
-  var allRecords = [];
-  var idToSpecies = {};
   var selected = [];
   var onlyDifferences = false;
   var pickA = document.getElementById('pickA');
@@ -446,7 +444,6 @@
   }
 
   function byId(id) {
-    if (idToSpecies[id]) return idToSpecies[id];
     return species.filter(function (sp) { return sp.id === id; })[0] || null;
   }
 
@@ -500,16 +497,11 @@
 
   function normalizeIds(ids) {
     var seen = {};
-    var out = [];
-    ids.forEach(function (id) {
-      var sp = byId(id);
-      if (!sp) return;
-      var key = sp.speciesKey || sp.id;
-      if (seen[key]) return;
-      seen[key] = true;
-      out.push(sp.id);
-    });
-    return out.slice(0, 3);
+    return ids.filter(function (id) {
+      if (!id || seen[id] || !byId(id)) return false;
+      seen[id] = true;
+      return true;
+    }).slice(0, 3);
   }
 
   function applyIds(ids, message) {
@@ -554,9 +546,7 @@
         '<strong>' + esc(sp.name) + '</strong>' +
         (sp.scientificName ? '<em>' + esc(sp.scientificName) + '</em>' : '') +
         '<span class="compare-species-links">' +
-          '<a href="' + (window.IE.speciesHref ? window.IE.speciesHref(sp) : window.IE.speciesUrl(sp.id)) + '">' +
-            ((sp.recordCount || 1) > 1 ? 'Ver registros →' : 'Ver ficha →') +
-          '</a>' +
+          '<a href="' + window.IE.speciesUrl(sp.id) + '">Ver ficha →</a>' +
           '<button type="button" data-remove="' + esc(sp.id) + '">Quitar</button>' +
         '</span>' +
       '</div>' +
@@ -710,21 +700,8 @@
     }
 
     window.IE.loadSpecies().then(function (list) {
-      allRecords = list.slice();
-      var groups = window.IE.groupSpeciesRecords
-        ? window.IE.groupSpeciesRecords(allRecords)
-        : allRecords.map(function (sp) {
-            return { representative: sp, records: [sp] };
-          });
-      species = groups.map(function (group) { return group.representative; })
-        .sort(function (a, b) { return a.name.localeCompare(b.name, 'es'); });
-      idToSpecies = {};
-      species.forEach(function (sp) {
-        allRecords.forEach(function (record) {
-          if ((record.speciesKey || record.id) === (sp.speciesKey || sp.id)) {
-            idToSpecies[record.id] = sp;
-          }
-        });
+      species = list.slice().sort(function (a, b) {
+        return a.name.localeCompare(b.name, 'es');
       });
       initFromUrl();
       renderAll();

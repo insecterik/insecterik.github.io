@@ -527,45 +527,8 @@
       showError('No se pudo cargar la información. Revisa tu conexión e intenta de nuevo.');
     });
 
-  // Convierte los registros en una sola entrada por especie para que todos
-  // los contadores y gráficas cuenten especies, no registros repetidos.
-  function uniqueSpeciesForStats(list) {
-    list = (list || []).slice().sort(function (a, b) {
-      var da = a.fecha ? new Date(a.fecha).getTime() : 0;
-      var db = b.fecha ? new Date(b.fecha).getTime() : 0;
-      return db - da;
-    });
-    list.forEach(function (sp) {
-      sp.speciesKey = sp.speciesKey || (window.IE ? IE.slugify(sp.cientifico || sp.title || '') : String(sp.cientifico || sp.title || '').toLowerCase());
-      sp.name = sp.name || sp.title;
-      sp.scientificName = sp.scientificName || sp.cientifico;
-    });
-    if (window.IE && IE.applyRecordCounts) IE.applyRecordCounts(list);
-    var seen = {};
-    return list.filter(function (sp) {
-      if (seen[sp.speciesKey]) return false;
-      seen[sp.speciesKey] = true;
-      return true;
-    });
-  }
-
-  // Normaliza los registros crudos (los que salen de data.json / GitHub)
-  // para que el modal tenga name, id, photos y enlaces correctos.
-  // Si el registro ya está normalizado (tiene id o photos), se deja igual.
-  function toDisplayList(list) {
-    if (!window.IE || typeof IE.normalizeSpecies !== 'function') return list;
-    return (list || [])
-      .map(function (sp) {
-        if (!sp) return null;
-        if (sp.id || sp.photos) return sp;
-        return IE.normalizeSpecies(sp, sp.__path || sp.__file || '');
-      })
-      .filter(Boolean);
-  }
-
   function renderStats(species, colecciones) {
     colecciones = colecciones || [];
-    species = uniqueSpeciesForStats(species);
     currentSpeciesForCharts = species;
     if (!species.length) {
       showError('Todavía no hay especies registradas.');
@@ -680,16 +643,7 @@
     // ── POR COLECCIÓN ──
     if (colecciones.length) {
       var colLabels = colecciones.map(function (c) { return c.title || 'Sin título'; });
-      var colData = colecciones.map(function (c) {
-        var names = Array.isArray(c.especies) ? c.especies : [];
-        var seen = {};
-        return names.filter(function (name) {
-          var key = IE.slugify(name);
-          if (seen[key]) return false;
-          seen[key] = true;
-          return true;
-        }).length;
-      });
+      var colData = colecciones.map(function (c) { return Array.isArray(c.especies) ? c.especies.length : 0; });
       makeToggleChart('chartColecciones', colLabels, colData, 'doughnut', 'Especies');
       var colSpeciesNames = {};
       colecciones.forEach(function (c) {
@@ -895,7 +849,6 @@
           var matcher = chartMatchers[canvasId];
           if (!matcher) return;
           var list = currentSpeciesForCharts.filter(function (sp) { return matcher(sp, label); });
-          list = toDisplayList(list);
           IE.showSpeciesList(String(label), list, 'Especies incluidas en esta categoría');
         },
         onHover: function (event, elements) {

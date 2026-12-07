@@ -556,19 +556,17 @@
   }
 
   function renderSummary() {
-    var datedSpecies = window.IE && IE.groupSpeciesRecords
-      ? IE.groupSpeciesRecords(allObservations.map(function (obs) { return obs.sp; })).length
-      : allObservations.length;
+    var dated = allObservations.length;
     var uniqueMonths = {};
     var uniqueYears = {};
     allObservations.forEach(function (obs) {
       uniqueMonths[obs.parts.year + '-' + pad(obs.parts.month)] = true;
       uniqueYears[obs.parts.year] = true;
     });
-    var withoutDate = window.__timelineSpeciesCount ? window.__timelineSpeciesCount - datedSpecies : 0;
+    var withoutDate = window.__timelineSpeciesCount ? window.__timelineSpeciesCount - dated : 0;
 
     summaryEl.innerHTML =
-      '<div class="timeline-stat"><strong>' + datedSpecies + '</strong><span>Especies con fecha</span></div>' +
+      '<div class="timeline-stat"><strong>' + dated + '</strong><span>Observaciones con fecha</span></div>' +
       '<div class="timeline-stat"><strong>' + Object.keys(uniqueMonths).length + '</strong><span>Meses con registros</span></div>' +
       '<div class="timeline-stat"><strong>' + Object.keys(uniqueYears).length + '</strong><span>Años documentados</span></div>' +
       '<div class="timeline-stat"><strong>' + withoutDate + '</strong><span>Especies sin fecha</span></div>';
@@ -712,7 +710,7 @@
           var vereda = (sp.vereda || []).join(', ');
           var autores = (sp.autores || []).join(', ');
           var path = window.IE.getCategoryPath(sp).join(' › ');
-          return '<a class="timeline-item" href="' + (window.IE.speciesHref ? window.IE.speciesHref(sp) : window.IE.speciesUrl(sp.id)) + '">' +
+          return '<a class="timeline-item" href="' + window.IE.speciesUrl(sp.id) + '">' +
             '<span class="timeline-day"><strong>' + obs.parts.day + '</strong><small>' + monthLabel(obs.parts.month).slice(0, 3) + '</small></span>' +
             '<span class="timeline-photo">' +
               (photo
@@ -771,7 +769,7 @@
     }
 
     window.IE.loadSpecies().then(function (species) {
-      window.__timelineSpeciesCount = (window.IE && IE.groupSpeciesRecords) ? IE.groupSpeciesRecords(species).length : species.length;
+      window.__timelineSpeciesCount = species.length;
       allObservations = species.map(obsFromSpecies).filter(Boolean);
       allObservations.sort(function (a, b) { return b.parts.date - a.parts.date; });
 

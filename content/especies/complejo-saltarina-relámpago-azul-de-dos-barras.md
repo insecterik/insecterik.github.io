@@ -1,0 +1,17 @@
+---
+title: Complejo Saltarina Relámpago Azul de Dos Barras
+cientifico: Complejo Telegonus fulgerator
+reino: Fauna
+grupo: Invertebrados
+subgrupo: Insectos
+categoria: Lepidópteros
+subcategoria: Mariposas diurnas
+fecha: 2015-12-05T11:05:00.000-05:00
+ubicacion: Tomada en la Quebrada El Pueblo
+vereda:
+  - CASCO URBANO
+imagenes:
+  - /images/uploads/azul-de-dos-barras.jpeg
+autores:
+  - InsectErik
+---

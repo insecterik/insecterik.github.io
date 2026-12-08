@@ -1056,6 +1056,7 @@
     .hero-social a{ width:36px; height:36px; }
     .hero-social svg{ width:18px; height:18px; }
     .logo-img{ height:70px; width:70px; }
+    .logo{margin-right: 50%;}
   }
 
   /* ===== HERO SLIDER ===== */
@@ -1366,6 +1367,7 @@
   // ── MINI PARSER DE FRONT MATTER YAML ─────
   // Soporta: claves simples, listas en bloque ("- valor") y valores entre comillas.
   function parseFrontMatter(raw) {
+    if (window.IE && typeof IE.parseFrontMatter === 'function') return IE.parseFrontMatter(raw);
     raw = raw.replace(/\r\n/g, '\n'); // normaliza saltos de línea Windows (CRLF) a Unix (LF)
     var match = /^---\s*\n([\s\S]*?)\n---/.exec(raw);
     if (!match) return {};
@@ -1862,8 +1864,11 @@
   function updateNotebookProgress() {
     var container = document.getElementById('catalogProgress');
     if (!container || !window.IE) return;
-    var total = DB.species.length;
-    var seen = DB.species.filter(function (sp) { return IE.notebook.isSeen(sp.id); }).length;
+    var groups = IE.groupSpeciesRecords(DB.species);
+    var total = groups.length;
+    var seen = groups.filter(function (group) {
+      return group.records.some(function (sp) { return IE.notebook.isSeen(sp.id); });
+    }).length;
     var pct = total ? Math.round(seen / total * 100) : 0;
     container.innerHTML =
       '<div class="ie-progress-bar"><span style="width:' + pct + '%"></span></div>' +
@@ -1877,20 +1882,25 @@
     if (!window.IE) return;
     document.querySelectorAll('.card[data-species-id]').forEach(function (card) {
       var id = card.getAttribute('data-species-id');
+      var key = card.getAttribute('data-species-key');
+      var records = key ? IE.getSpeciesRecords(DB.species, key) : [];
+      if (!records.length) records = [{ id: id }];
+      var isFav = records.some(function (record) { return IE.notebook.isFavorite(record.id); });
+      var isSeen = records.some(function (record) { return IE.notebook.isSeen(record.id); });
       var fav = card.querySelector('[data-card-action="fav"]');
       var seen = card.querySelector('[data-card-action="seen"]');
       var badge = card.querySelector('.ie-card-badge-seen');
       if (fav) {
-        fav.classList.toggle('is-fav', IE.notebook.isFavorite(id));
-        fav.textContent = IE.notebook.isFavorite(id) ? '♥' : '♡';
-        fav.setAttribute('aria-label', IE.notebook.isFavorite(id) ? 'Quitar de favoritas' : 'Guardar en favoritas');
+        fav.classList.toggle('is-fav', isFav);
+        fav.textContent = isFav ? '♥' : '♡';
+        fav.setAttribute('aria-label', isFav ? 'Quitar de favoritas' : 'Guardar en favoritas');
       }
       if (seen) {
-        seen.classList.toggle('is-on', IE.notebook.isSeen(id));
-        seen.textContent = IE.notebook.isSeen(id) ? '✓' : '○';
-        seen.setAttribute('aria-label', IE.notebook.isSeen(id) ? 'Quitar de vistas' : 'Marcar como vista');
+        seen.classList.toggle('is-on', isSeen);
+        seen.textContent = isSeen ? '✓' : '○';
+        seen.setAttribute('aria-label', isSeen ? 'Quitar de vistas' : 'Marcar como vista');
       }
-      if (badge) badge.hidden = !IE.notebook.isSeen(id);
+      if (badge) badge.hidden = !isSeen;
     });
   }
 
@@ -1914,8 +1924,12 @@
   // ── HERO STATS ───────────────────────────
   function renderHeroStats() {
     var container = document.getElementById('heroStats');
-    var total = DB.species.length;
+    var total = IE.countUniqueSpecies(DB.species);
+    var records = DB.species.length;
     var html = '<div><strong>' + total + '</strong> especies registradas</div>';
+    if (records !== total) {
+      html += '<div><strong>' + records + '</strong> registros / avistamientos</div>';
+    }
 
     // Stats por categoría raíz
     DB.categories
@@ -1928,7 +1942,9 @@
       });
 
     container.innerHTML = html;
-    document.getElementById('totalCount').textContent = total + ' especies en total';
+    var countLabel = total + (total === 1 ? ' especie' : ' especies');
+    if (records !== total) countLabel += ' · ' + records + ' registros';
+    document.getElementById('totalCount').textContent = countLabel + ' en total';
   }
 
   // ── SIDEBAR ──────────────────────────────
@@ -1939,7 +1955,7 @@
     // Enlace "Todas"
     html += '<div class="cat-group">' +
       '<button class="cat-toggle open" data-id="__all__">' +
-      '<span class="cat-name">Todas las especies<span class="count">' + DB.species.length + '</span></span>' +
+      '<span class="cat-name">Todas las especies<span class="count">' + IE.countUniqueSpecies(DB.species) + '</span></span>' +
       '</button></div>';
 
     // Nodos raíz (sin padre) de cualquier nivel: reino, o grupo/subgrupo/categoría/subcategoría
@@ -1980,9 +1996,11 @@
       html += renderCategoryNode(child, depth + 1);
     });
 
-    // Especies que pertenecen directamente a este nodo
-    directSpecies.forEach(function (sp) {
-      html += '<a href="especie.html?id=' + encodeURIComponent(sp.id) + '" class="' + linkClass + '" data-species-id="' + sp.id + '">' + sp.name + '</a>';
+    // Especies que pertenecen directamente a este nodo (una entrada por especie)
+    IE.groupSpeciesRecords(directSpecies).forEach(function (group) {
+      var sp = group.representative;
+      var extra = group.records.length > 1 ? ' <small>(' + group.records.length + ' registros)</small>' : '';
+      html += '<a href="especie.html?id=' + encodeURIComponent(sp.id) + '" class="' + linkClass + '" data-species-id="' + sp.id + '">' + sp.name + extra + '</a>';
     });
 
     html += '</div></div>'; // lista + grupo
@@ -2192,7 +2210,9 @@
     } else if (sp.description) {
       var desc = document.createElement('p');
       desc.className = 'descripcion';
-      desc.textContent = sp.description;
+      desc.textContent = (window.IE && IE.truncateText)
+        ? IE.truncateText(sp.description, 170)
+        : sp.description;
       content.appendChild(desc);
     }
 
@@ -2215,19 +2235,39 @@
 }
     // Acciones de la libreta de campo (favorita / vista)
     if (window.IE) {
+      var recordIds = records.map(function (record) { return record.id; });
+      function anyFavorite() {
+        return recordIds.some(function (id) { return IE.notebook.isFavorite(id); });
+      }
+      function anySeen() {
+        return recordIds.some(function (id) { return IE.notebook.isSeen(id); });
+      }
+      function toggleAll(kind, active) {
+        // Marca o desmarca todos los registros de la especie para que la
+        // libreta y los contadores no dependan de qué avistamiento se abrió.
+        recordIds.forEach(function (id) {
+          var current = kind === 'fav' ? IE.notebook.isFavorite(id) : IE.notebook.isSeen(id);
+          if (current !== active) {
+            if (kind === 'fav') IE.notebook.toggleFavorite(id);
+            else IE.notebook.toggleSeen(id);
+          }
+        });
+      }
+
       var actions = document.createElement('div');
       actions.className = 'ie-card-actions';
       actions.addEventListener('click', function (event) { event.stopPropagation(); });
 
       var favBtn = document.createElement('button');
       favBtn.type = 'button';
-      favBtn.className = 'ie-icon-btn' + (IE.notebook.isFavorite(sp.id) ? ' is-fav' : '');
+      favBtn.className = 'ie-icon-btn' + (anyFavorite() ? ' is-fav' : '');
       favBtn.setAttribute('data-card-action', 'fav');
-      favBtn.textContent = IE.notebook.isFavorite(sp.id) ? '♥' : '♡';
-      favBtn.setAttribute('aria-label', IE.notebook.isFavorite(sp.id) ? 'Quitar de favoritas' : 'Guardar en favoritas');
+      favBtn.textContent = anyFavorite() ? '♥' : '♡';
+      favBtn.setAttribute('aria-label', anyFavorite() ? 'Quitar de favoritas' : 'Guardar en favoritas');
       favBtn.title = favBtn.getAttribute('aria-label');
       favBtn.addEventListener('click', function () {
-        var active = IE.notebook.toggleFavorite(sp.id);
+        var active = !anyFavorite();
+        toggleAll('fav', active);
         favBtn.classList.toggle('is-fav', active);
         favBtn.textContent = active ? '♥' : '♡';
         favBtn.setAttribute('aria-label', active ? 'Quitar de favoritas' : 'Guardar en favoritas');
@@ -2237,13 +2277,14 @@
 
       var seenBtn = document.createElement('button');
       seenBtn.type = 'button';
-      seenBtn.className = 'ie-icon-btn' + (IE.notebook.isSeen(sp.id) ? ' is-on' : '');
+      seenBtn.className = 'ie-icon-btn' + (anySeen() ? ' is-on' : '');
       seenBtn.setAttribute('data-card-action', 'seen');
-      seenBtn.textContent = IE.notebook.isSeen(sp.id) ? '✓' : '○';
-      seenBtn.setAttribute('aria-label', IE.notebook.isSeen(sp.id) ? 'Quitar de vistas' : 'Marcar como vista');
+      seenBtn.textContent = anySeen() ? '✓' : '○';
+      seenBtn.setAttribute('aria-label', anySeen() ? 'Quitar de vistas' : 'Marcar como vista');
       seenBtn.title = seenBtn.getAttribute('aria-label');
       seenBtn.addEventListener('click', function () {
-        var active = IE.notebook.toggleSeen(sp.id);
+        var active = !anySeen();
+        toggleAll('seen', active);
         seenBtn.classList.toggle('is-on', active);
         seenBtn.textContent = active ? '✓' : '○';
         seenBtn.setAttribute('aria-label', active ? 'Quitar de vistas' : 'Marcar como vista');
@@ -2263,7 +2304,7 @@
       actions.appendChild(compareLink);
       photoDiv.appendChild(actions);
 
-      if (IE.notebook.isSeen(sp.id)) {
+      if (anySeen()) {
         var seenBadge = document.createElement('span');
         seenBadge.className = 'ie-card-badge-seen';
         seenBadge.textContent = '✓ VISTA';
@@ -2367,7 +2408,8 @@
   }
 
   function countSpeciesDeep(catId) {
-    return DB.species.filter(function (s) { return getAllDescendantIds(catId).includes(s.categoryId); }).length;
+    var ids = getAllDescendantIds(catId);
+    return IE.countUniqueSpecies(DB.species.filter(function (s) { return ids.includes(s.categoryId); }));
   }
 
   function getCatPath(catId) {

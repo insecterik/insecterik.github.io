@@ -559,13 +559,20 @@
     var dated = allObservations.length;
     var uniqueMonths = {};
     var uniqueYears = {};
+    var datedSpecies = {};
     allObservations.forEach(function (obs) {
       uniqueMonths[obs.parts.year + '-' + pad(obs.parts.month)] = true;
       uniqueYears[obs.parts.year] = true;
+      var key = (window.IE && IE.speciesKeyOf) ? IE.speciesKeyOf(obs.sp) : (obs.sp.id || obs.sp.name);
+      datedSpecies[key] = true;
     });
-    var withoutDate = window.__timelineSpeciesCount ? window.__timelineSpeciesCount - dated : 0;
+    var datedSpeciesCount = Object.keys(datedSpecies).length;
+    var withoutDate = window.__timelineSpeciesCount
+      ? Math.max(0, window.__timelineSpeciesCount - datedSpeciesCount)
+      : 0;
 
     summaryEl.innerHTML =
+      '<div class="timeline-stat"><strong>' + datedSpeciesCount + '</strong><span>Especies observadas</span></div>' +
       '<div class="timeline-stat"><strong>' + dated + '</strong><span>Observaciones con fecha</span></div>' +
       '<div class="timeline-stat"><strong>' + Object.keys(uniqueMonths).length + '</strong><span>Meses con registros</span></div>' +
       '<div class="timeline-stat"><strong>' + Object.keys(uniqueYears).length + '</strong><span>Años documentados</span></div>' +
@@ -769,7 +776,8 @@
     }
 
     window.IE.loadSpecies().then(function (species) {
-      window.__timelineSpeciesCount = species.length;
+      var especiesUnicas = (window.IE && IE.uniqueSpecies) ? IE.uniqueSpecies(species) : species;
+      window.__timelineSpeciesCount = especiesUnicas.length;
       allObservations = species.map(obsFromSpecies).filter(Boolean);
       allObservations.sort(function (a, b) { return b.parts.date - a.parts.date; });
 

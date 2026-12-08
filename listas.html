@@ -161,7 +161,7 @@
   .sp-name-col{ display:flex; align-items:center; gap:14px; }
 
   .sp-name{
-    font-weight:600; font-size:15px; color:#1a2e1a;
+    font-weight:600; font-size:15px; color:#e8f0e8;
   }
   .sp-sci{
     font-size:12px; color:var(--gris-texto); font-style:italic; margin-top:2px;
@@ -417,6 +417,7 @@
   }
 
   function parseFrontMatter(raw){
+    if (window.IE && typeof IE.parseFrontMatter === 'function') return IE.parseFrontMatter(raw);
     raw = raw.replace(/\r\n/g,'\n');
     var match = /^---\s*\n([\s\S]*?)\n---/.exec(raw);
     if(!match) return {};
@@ -563,8 +564,27 @@
   }
 
   // ── LISTAS ──
-  function renderRecientes(species){
-    var dated = species.filter(function(sp){ return sp.fecha && String(sp.fecha).trim(); });
+  // Cada lista muestra una sola ficha por especie, aunque haya varios
+  // avistamientos/registros de la misma.
+  function imagenesDe(sp){
+    return Array.isArray(sp.imagenes) ? sp.imagenes : (sp.imagenes ? [sp.imagenes] : []);
+  }
+
+  function gruposDeEspecies(species){
+    if (window.IE && IE.groupSpeciesRecords) return IE.groupSpeciesRecords(species);
+    return (species || []).map(function(sp){
+      return { key: sp.speciesKey || '', representative: sp, records: [sp] };
+    });
+  }
+
+  function registroConFecha(group){
+    var conFecha = group.records.filter(function(sp){ return sp.fecha && String(sp.fecha).trim(); });
+    conFecha.sort(function(a,b){ return new Date(b.fecha) - new Date(a.fecha); });
+    return conFecha[0] || null;
+  }
+
+  function renderRecientes(groups){
+    var dated = groups.map(registroConFecha).filter(Boolean);
     dated.sort(function(a,b){ return new Date(b.fecha) - new Date(a.fecha); });
     setBadge('recientes', dated.length);
     if(!dated.length){ showEmpty('recientes'); return; }
@@ -581,32 +601,34 @@
     showTable('recientes');
   }
 
-  function renderFotos(species){
-    var conFoto = species
-      .map(function(sp){
-        var imgs = Array.isArray(sp.imagenes) ? sp.imagenes : (sp.imagenes ? [sp.imagenes] : []);
-        sp.__nfotos = imgs.length;
-        return sp;
-      })
-      .filter(function(sp){ return sp.__nfotos > 0; });
-    conFoto.sort(function(a,b){ return b.__nfotos - a.__nfotos; });
+  function renderFotos(groups){
+    var conFoto = groups.map(function(group){
+      var fotos = [];
+      group.records.forEach(function(sp){
+        imagenesDe(sp).forEach(function(src){
+          if (fotos.indexOf(src) === -1) fotos.push(src);
+        });
+      });
+      var display = group.records.filter(function(sp){ return imagenesDe(sp).length; })[0] || group.representative;
+      return { sp: display, fotos: fotos };
+    }).filter(function(item){ return item.fotos.length > 0; });
+    conFoto.sort(function(a,b){ return b.fotos.length - a.fotos.length; });
     setBadge('fotos', conFoto.length);
     if(!conFoto.length){ showEmpty('fotos'); return; }
     var tbody = document.getElementById('body-fotos');
-    conFoto.slice(0,5).forEach(function(sp){
+    conFoto.slice(0,5).forEach(function(item){
       var chip = document.createElement('span');
       chip.className = 'foto-count';
-      chip.innerHTML = '📷 ' + sp.__nfotos;
-      addRow(tbody,[nameCell(sp), chip, verBtn(sp)]);
+      chip.innerHTML = '📷 ' + item.fotos.length;
+      addRow(tbody,[nameCell(item.sp), chip, verBtn(item.sp)]);
     });
     showTable('fotos');
   }
 
-  function renderSinFoto(species){
-    var sin = species.filter(function(sp){
-      var imgs = Array.isArray(sp.imagenes) ? sp.imagenes : (sp.imagenes ? [sp.imagenes] : []);
-      return imgs.length === 0;
-    });
+  function renderSinFoto(groups){
+    var sin = groups.filter(function(group){
+      return group.records.every(function(sp){ return imagenesDe(sp).length === 0; });
+    }).map(function(group){ return group.representative; });
     setBadge('sinfoto', sin.length);
     if(!sin.length){ showEmpty('sinfoto'); return; }
     var tbody = document.getElementById('body-sinfoto');
@@ -624,20 +646,22 @@
     showTable('sinfoto');
   }
 
-  function renderTaxon(species){
-    var completas = species.filter(function(sp){
-      var tx = sp.taxonomia || {};
-      return TAXON_KEYS.every(function(k){ return tx[k] && tx[k].trim(); });
-    });
+  function renderTaxon(groups){
+    var completas = groups.map(function(group){
+      var completa = group.records.filter(function(sp){
+        var tx = sp.taxonomia || {};
+        return TAXON_KEYS.every(function(k){ return tx[k] && String(tx[k]).trim(); });
+      })[0];
+      return completa ? { sp: completa, tx: completa.taxonomia || {} } : null;
+    }).filter(Boolean);
     setBadge('taxon', completas.length);
     if(!completas.length){ showEmpty('taxon'); return; }
     var tbody = document.getElementById('body-taxon');
-    completas.forEach(function(sp){
-      var tx = sp.taxonomia || {};
+    completas.forEach(function(item){
       var chip = document.createElement('span');
       chip.className = 'tag-completo';
-      chip.textContent = tx.familia || 'Completa';
-      addRow(tbody,[nameCell(sp), chip, verBtn(sp)]);
+      chip.textContent = item.tx.familia || 'Completa';
+      addRow(tbody,[nameCell(item.sp), chip, verBtn(item.sp)]);
     });
     showTable('taxon');
   }
@@ -665,10 +689,11 @@
   // ── MAIN ──
   loadSpeciesData()
     .then(function(species){
-      renderRecientes(species);
-      renderFotos(species);
-      renderSinFoto(species);
-      renderTaxon(species);
+      var groups = gruposDeEspecies(species);
+      renderRecientes(groups);
+      renderFotos(groups);
+      renderSinFoto(groups);
+      renderTaxon(groups);
     })
     .catch(function(err){
       console.error(err);

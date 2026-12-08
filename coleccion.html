@@ -245,6 +245,7 @@
 
   // ── MINI PARSER DE FRONT MATTER YAML (igual al de index.html / especie.html) ──
   function parseFrontMatter(raw) {
+    if (window.IE && typeof IE.parseFrontMatter === 'function') return IE.parseFrontMatter(raw);
     raw = raw.replace(/\r\n/g, '\n');
     var match = /^---\s*\n([\s\S]*?)\n---/.exec(raw);
     if (!match) return {};
@@ -389,12 +390,17 @@
       var species = rawEspecies.map(function (sp) {
         var imagenes = Array.isArray(sp.imagenes) ? sp.imagenes
                      : (sp.imagenes ? [sp.imagenes] : []);
+        var name = sp.title || '(sin nombre)';
+        var scientificName = sp.cientifico || '';
         return {
-          id: slugify(sp.title) + '-' + slugify(sp.__path),
-          name: sp.title || '(sin nombre)',
-          scientificName: sp.cientifico || '',
+          id: slugify(name) + '-' + slugify(sp.__path),
+          name: name,
+          scientificName: scientificName,
           description: sp.descripcion || '',
-          photos: imagenes
+          photos: imagenes,
+          speciesKey: (window.IE && IE.speciesKeyOf)
+            ? IE.speciesKeyOf({ name: name, scientificName: scientificName })
+            : slugify(scientificName || name)
         };
       });
 
@@ -405,13 +411,23 @@
         return;
       }
 
-      // Relacionar cada nombre guardado en la colección con la especie real (por nombre, normalizado)
+      // Relacionar cada nombre guardado en la colección con la especie real
+      // (por nombre normalizado) y dejar una sola fila por especie.
+      var vistos = {};
       var matchedSpecies = collection.especiesNames
         .map(function (name) {
           var slug = slugify(name);
-          return species.find(function (sp) { return slugify(sp.name) === slug; });
+          return species.find(function (sp) {
+            return slugify(sp.name) === slug || slugify(sp.scientificName) === slug;
+          });
         })
-        .filter(Boolean);
+        .filter(function (sp) {
+          if (!sp) return false;
+          var key = sp.speciesKey || sp.id;
+          if (vistos[key]) return false;
+          vistos[key] = true;
+          return true;
+        });
 
       renderCollection(collection, matchedSpecies);
     })

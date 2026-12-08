@@ -377,6 +377,7 @@
   var GH_RAW    = 'https://raw.githubusercontent.com/' + GH_USER + '/' + GH_REPO + '/' + GH_BRANCH + '/';
 
   function parseFrontMatter(raw) {
+    if (window.IE && typeof IE.parseFrontMatter === 'function') return IE.parseFrontMatter(raw);
     raw = raw.replace(/\r\n/g, '\n');
     var match = /^---\s*\n([\s\S]*?)\n---/.exec(raw);
     if (!match) return {};
@@ -451,7 +452,11 @@
     return Promise.all(paths.map(function (path) {
       return fetch(GH_RAW + path + '?v=' + Date.now())
         .then(function (r) { return r.text(); })
-        .then(function (raw) { return parseFrontMatter(raw); });
+        .then(function (raw) {
+          var data = parseFrontMatter(raw);
+          data.__path = path;
+          return data;
+        });
     }));
   }
 
@@ -476,6 +481,61 @@
       out.push(nombre);
     });
     return out;
+  }
+
+  // Las estadísticas trabajan con front matter sin normalizar. Esta copia
+  // añade los campos que usan los modales y la agrupación de especies.
+  function normalizeStatsSpecies(sp) {
+    sp = sp || {};
+    var copy = {};
+    Object.keys(sp).forEach(function (key) { copy[key] = sp[key]; });
+    copy.name = sp.title || sp.name || '(sin nombre)';
+    copy.scientificName = sp.cientifico || sp.scientificName || '';
+    copy.date = sp.fecha || sp.date || '';
+    copy.photos = Array.isArray(sp.photos) ? sp.photos
+      : (Array.isArray(sp.imagenes) ? sp.imagenes : (sp.imagenes ? [sp.imagenes] : []));
+    copy.vereda = Array.isArray(sp.vereda) ? sp.vereda : (sp.vereda ? [sp.vereda] : []);
+    copy.autores = getAutores(sp);
+    copy.categoryLabel = sp.subcategoria || sp.categoria || sp.subgrupo || sp.grupo || sp.reino || '';
+    copy.id = sp.id || (IE.slugify(copy.name) + '-' + IE.slugify(sp.__path || ''));
+    copy.speciesKey = (IE.speciesKeyOf ? IE.speciesKeyOf(copy) : IE.slugify(copy.scientificName || copy.name));
+    return copy;
+  }
+
+  // Une los datos de todos los registros de una misma especie para que una
+  // gráfica no pierda autores, taxonomía o fotos que estén en otro registro.
+  function mergeSpeciesGroup(group) {
+    var merged = normalizeStatsSpecies(group.representative);
+    var autores = [];
+    var taxonomia = {};
+    group.records.forEach(function (record) {
+      getAutores(record).forEach(function (autor) {
+        if (autores.map(function (a) { return a.toLowerCase(); }).indexOf(autor.toLowerCase()) === -1) {
+          autores.push(autor);
+        }
+      });
+      if (record.taxonomia && typeof record.taxonomia === 'object') {
+        Object.keys(record.taxonomia).forEach(function (key) {
+          if (!taxonomia[key] && record.taxonomia[key]) taxonomia[key] = record.taxonomia[key];
+        });
+      }
+      ['reino', 'grupo', 'subgrupo', 'categoria', 'subcategoria'].forEach(function (key) {
+        if (!merged[key] && record[key]) merged[key] = record[key];
+      });
+    });
+    merged.autores = autores;
+    if (!merged.taxonomia || !Object.keys(merged.taxonomia).length) merged.taxonomia = taxonomia;
+    merged.recordCount = group.records.length;
+    return merged;
+  }
+
+  function uniqueSpeciesStats(species) {
+    var groups = IE.groupSpeciesRecords
+      ? IE.groupSpeciesRecords(species)
+      : (species || []).map(function (sp) {
+          return { key: IE.speciesKeyOf ? IE.speciesKeyOf(sp) : sp.speciesKey, representative: sp, records: [sp] };
+        });
+    return groups.map(mergeSpeciesGroup);
   }
 
   function countBy(list, keyFn) {
@@ -527,8 +587,10 @@
       showError('No se pudo cargar la información. Revisa tu conexión e intenta de nuevo.');
     });
 
-  function renderStats(species, colecciones) {
+  function renderStats(rawSpecies, colecciones) {
     colecciones = colecciones || [];
+    var allRecords = (rawSpecies || []).map(normalizeStatsSpecies);
+    var species = uniqueSpeciesStats(allRecords);
     currentSpeciesForCharts = species;
     if (!species.length) {
       showError('Todavía no hay especies registradas.');
@@ -543,6 +605,7 @@
 
     document.getElementById('summaryCards').innerHTML =
       '<div class="summary-card"><div class="num">' + species.length + '</div><div class="label">Especies registradas</div></div>' +
+      '<div class="summary-card"><div class="num">' + allRecords.length + '</div><div class="label">Registros / avistamientos</div></div>' +
       '<div class="summary-card"><div class="num">' + Object.keys(reinos).length + '</div><div class="label">Reinos representados</div></div>' +
       '<div class="summary-card"><div class="num">' + Object.keys(autores).length + '</div><div class="label">Colaboradores</div></div>' +
       '<div class="summary-card"><div class="num">' + colecciones.length + '</div><div class="label">Colecciones</div></div>';
@@ -643,12 +706,19 @@
     // ── POR COLECCIÓN ──
     if (colecciones.length) {
       var colLabels = colecciones.map(function (c) { return c.title || 'Sin título'; });
-      var colData = colecciones.map(function (c) { return Array.isArray(c.especies) ? c.especies.length : 0; });
+      var colData = colecciones.map(function (c) {
+        var names = Array.isArray(c.especies) ? c.especies : (c.especies ? [c.especies] : []);
+        var unique = {};
+        names.forEach(function (name) { unique[IE.slugify(name)] = true; });
+        return Object.keys(unique).length;
+      });
       makeToggleChart('chartColecciones', colLabels, colData, 'doughnut', 'Especies');
       var colSpeciesNames = {};
       colecciones.forEach(function (c) {
-        colSpeciesNames[c.title || 'Sin título'] = (Array.isArray(c.especies) ? c.especies : [])
-          .map(function (name) { return IE.slugify(name); });
+        var names = Array.isArray(c.especies) ? c.especies : (c.especies ? [c.especies] : []);
+        var unique = {};
+        names.forEach(function (name) { unique[IE.slugify(name)] = true; });
+        colSpeciesNames[c.title || 'Sin título'] = Object.keys(unique);
       });
       chartMatchers.chartColecciones = function (sp, label) {
         return (colSpeciesNames[label] || []).indexOf(IE.slugify(sp.title)) !== -1;
@@ -696,7 +766,7 @@
     if (csvBtn) {
       csvBtn.onclick = function () {
         var headers = ['Nombre común', 'Nombre científico', 'Reino', 'Grupo', 'Subgrupo', 'Categoría', 'Subcategoría',
-          'Fecha', 'Vereda', 'Autores', 'Dominio', 'Filo', 'Clase', 'Orden', 'Familia', 'Género', 'Especie',
+          'Registros', 'Fecha', 'Vereda', 'Autores', 'Dominio', 'Filo', 'Clase', 'Orden', 'Familia', 'Género', 'Especie',
           'Ubicación', 'Descripción'];
         function cell(value) {
           return '"' + String(value == null ? '' : value).replace(/"/g, '""') + '"';
@@ -704,8 +774,9 @@
         var rows = species.map(function (sp) {
           var tx = sp.taxonomia || {};
           return [
-            sp.title, sp.cientifico, sp.reino, sp.grupo, sp.subgrupo, sp.categoria, sp.subcategoria,
-            sp.fecha, Array.isArray(sp.vereda) ? sp.vereda.join(' | ') : (sp.vereda || ''),
+            sp.title || sp.name, sp.cientifico || sp.scientificName, sp.reino, sp.grupo, sp.subgrupo, sp.categoria, sp.subcategoria,
+            sp.recordCount || 1,
+            sp.fecha || sp.date, Array.isArray(sp.vereda) ? sp.vereda.join(' | ') : (sp.vereda || ''),
             getAutores(sp).join(' | '),
             tx.dominio, tx.filo, tx.clase, tx.orden, tx.familia, tx.genero, tx.especie_taxonomica,
             sp.ubicacion, sp.descripcion

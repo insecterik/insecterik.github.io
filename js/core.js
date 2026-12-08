@@ -83,18 +83,24 @@
     exportText: function (species) {
       var favs = this.getFavorites();
       var seen = this.getSeen();
-      var byId = {};
-      (species || []).forEach(function (sp) { byId[sp.id] = sp; });
-      function line(id, mark) {
-        var sp = byId[id];
-        return mark + ' ' + (sp ? sp.name + (sp.scientificName ? ' (' + sp.scientificName + ')' : '') : id);
+      var groups = groupSpeciesRecords(species || []);
+      function groupsFor(ids) {
+        return groups.filter(function (group) {
+          return group.records.some(function (record) { return ids.indexOf(record.id) !== -1; });
+        });
       }
+      function line(group, mark) {
+        var name = group.name || '(sin nombre)';
+        return mark + ' ' + name + (group.scientificName ? ' (' + group.scientificName + ')' : '');
+      }
+      var favGroups = groupsFor(favs);
+      var seenGroups = groupsFor(seen);
       var out = ['Mi libreta de campo · InsectErik', ''];
-      out.push('Favoritas (' + favs.length + ')');
-      favs.forEach(function (id) { out.push(line(id, '★')); });
+      out.push('Favoritas (' + favGroups.length + ')');
+      favGroups.forEach(function (group) { out.push(line(group, '★')); });
       out.push('');
-      out.push('Vistas (' + seen.length + ')');
-      seen.forEach(function (id) { out.push(line(id, '✓')); });
+      out.push('Vistas (' + seenGroups.length + ')');
+      seenGroups.forEach(function (group) { out.push(line(group, '✓')); });
       return out.join('\n');
     }
   };
@@ -163,6 +169,18 @@
     return str.charAt(0).toUpperCase() + str.slice(1);
   }
 
+  /* Recorta un texto largo y añade "..." para indicar que continúa.
+     Intenta no cortar una palabra a la mitad. */
+  function truncateText(text, maxLength) {
+    var clean = (text == null ? '' : String(text)).trim();
+    var limit = maxLength || 160;
+    if (clean.length <= limit) return clean;
+    var cut = clean.slice(0, limit);
+    var lastSpace = cut.lastIndexOf(' ');
+    if (lastSpace > limit * 0.6) cut = cut.slice(0, lastSpace);
+    return cut.replace(/[\s.,;:!?¡¿]+$/g, '') + '...';
+  }
+
   function escapeHtml(str) {
     return (str == null ? '' : String(str))
       .replace(/&/g, '&amp;')
@@ -184,15 +202,17 @@
   /* Parser de front matter suficiente para los campos de Decap:
      escalares, listas de texto, listas de objetos y objetos de un nivel. */
   function parseFrontMatter(raw) {
-    raw = (raw || '').replace(/\r\n/g, '\n');
+    raw = (raw || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
     var match = /^---\s*\n([\s\S]*?)\n---/.exec(raw);
     if (!match) return {};
 
     var lines = match[1].split('\n');
     var data = {};
     var currentKey = null;
-    var container = null; // 'array' | 'object'
+    var container = null; // 'array' | 'object' | 'unknown' | 'block' | 'scalar'
     var pendingObject = null;
+    var blockStyle = null;  // '>' texto plegado | '|' texto literal
+    var scalarQuote = null; // comilla de un escalar que sigue en otras líneas
 
     function flushObjectItem() {
       if (pendingObject && currentKey) {
@@ -204,32 +224,84 @@
 
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i];
-      if (!line.trim() || /^\s*#/.test(line)) continue;
-
       var indent = line.search(/\S/);
       var trimmed = line.trim();
+
+      // Contenido de un escalar de bloque (>, |): se conserva tal cual.
+      if (container === 'block' && currentKey) {
+        if (!trimmed) {
+          data[currentKey] += '\n';
+        } else {
+          data[currentKey] += (data[currentKey] ? (blockStyle === '|' ? '\n' : ' ') : '') + trimmed;
+        }
+        continue;
+      }
+
+      if (!trimmed) continue;
+      if (indent === 0 && trimmed.charAt(0) === '#') continue;
 
       if (indent === 0) {
         flushObjectItem();
         var kv = /^([A-Za-z0-9_]+):\s*(.*)$/.exec(trimmed);
         if (!kv) continue;
+
         currentKey = kv[1];
-        var value = cleanValue(kv[2]);
-        if (value === '') {
+        var valueRaw = (kv[2] || '').trim();
+        var firstChar = valueRaw.charAt(0);
+        var lastChar = valueRaw.charAt(valueRaw.length - 1);
+        scalarQuote = null;
+        blockStyle = null;
+
+        // Escalares de bloque de YAML: descripcion: >- o descripcion: |
+        if (/^[>|][+-]?$/.test(valueRaw)) {
+          data[currentKey] = '';
+          container = 'block';
+          blockStyle = valueRaw.charAt(0);
+          continue;
+        }
+
+        // Escalar entre comillas que continúa en las líneas siguientes.
+        if ((firstChar === '"' || firstChar === "'") &&
+            (valueRaw.length < 2 || lastChar !== firstChar)) {
+          data[currentKey] = valueRaw.slice(1);
+          container = 'scalar';
+          scalarQuote = firstChar;
+          continue;
+        }
+
+        if (valueRaw === '') {
           // Se decide más abajo si es lista u objeto según la primera línea hija.
           data[currentKey] = null;
           container = 'unknown';
-        } else if (value === '[]') {
+        } else if (valueRaw === '[]') {
           data[currentKey] = [];
           container = null;
         } else {
-          data[currentKey] = value;
+          data[currentKey] = cleanValue(valueRaw);
           container = null;
         }
         continue;
       }
 
       if (!currentKey) continue;
+
+      // Continuación de un escalar entre comillas.
+      if (container === 'scalar' && scalarQuote) {
+        data[currentKey] += (data[currentKey] ? ' ' : '') + trimmed;
+        if (trimmed.charAt(trimmed.length - 1) === scalarQuote) {
+          data[currentKey] = data[currentKey].slice(0, -1);
+          scalarQuote = null;
+          container = null;
+        }
+        continue;
+      }
+
+      // Continuación de un escalar plano: YAML lo pliega con un espacio.
+      if (container !== 'array' && container !== 'object' &&
+          typeof data[currentKey] === 'string') {
+        data[currentKey] += (data[currentKey] ? ' ' : '') + trimmed;
+        continue;
+      }
 
       var listItem = /^-\s+(.*)$/.exec(trimmed);
       if (listItem) {
@@ -286,6 +358,26 @@
       if (item && typeof item === 'object') return cleanValue(item.nombre || item.name || '');
       return cleanValue(item);
     }).filter(Boolean);
+  }
+
+  function recordDateValue(sp) {
+    var raw = sp && (sp.date || sp.fecha);
+    if (!raw) return 0;
+    var time = new Date(raw).getTime();
+    return isNaN(time) ? 0 : time;
+  }
+
+  /* Clave estable para identificar la especie a la que pertenece una ficha.
+     Acepta tanto especies ya normalizadas (name/scientificName) como el
+     front matter original (title/cientifico). Así dos avistamientos de la
+     misma especie comparten clave aunque se hayan subido como registros
+     separados. */
+  function speciesKeyOf(sp) {
+    if (!sp) return '';
+    if (sp.speciesKey) return sp.speciesKey;
+    var scientific = sp.scientificName || sp.cientifico || '';
+    var common = sp.name || sp.title || '';
+    return slugify(scientific || common || sp.id || sp.__path || '');
   }
 
   function normalizeSpecies(fm, path) {
@@ -371,6 +463,39 @@
       });
   }
 
+  /* El Worker puede devolver una descripción recortada si fue generado por
+     una versión anterior del parser (por ejemplo, cuando el texto YAML
+     ocupaba varias líneas). data.json se genera con el parser local, así que
+     completamos esos casos sin perder el resto de los datos en vivo. */
+  function mergeLocalDescriptions(liveData, localData) {
+    var liveSpecies = liveData && liveData.levels && liveData.levels.especies;
+    var localSpecies = localData && localData.levels && localData.levels.especies;
+    if (!Array.isArray(liveSpecies) || !Array.isArray(localSpecies)) return liveData;
+
+    var byPath = {};
+    localSpecies.forEach(function (sp) {
+      var key = sp && (sp.__path || sp.path);
+      if (key) byPath[key] = sp;
+    });
+
+    liveSpecies.forEach(function (sp) {
+      var key = sp && (sp.__path || sp.path);
+      var localSp = key ? byPath[key] : null;
+      if (!localSp) return;
+      var liveDesc = sp.descripcion;
+      var localDesc = localSp.descripcion;
+      // Solo completa cuando la versión en vivo es el comienzo de la local.
+      if (typeof liveDesc === 'string' && liveDesc &&
+          typeof localDesc === 'string' &&
+          localDesc.length > liveDesc.length &&
+          localDesc.indexOf(liveDesc) === 0) {
+        sp.descripcion = localDesc;
+      }
+    });
+
+    return liveData;
+  }
+
   /* Primero el Worker en vivo; si no responde, el data.json del despliegue.
      Si no existe (por ejemplo, en una copia local antigua), cada página
      mantiene su respaldo por la API de GitHub. */
@@ -384,12 +509,20 @@
       return dataPromise;
     }
 
-    dataPromise = fetchDataFrom(DATA_URL)
+    var liveRequest = fetchDataFrom(DATA_URL)
       .catch(function (error) {
         console.warn('No se pudo usar el Worker de datos; se usa data.json.', error);
-        return fetchDataFrom(DATA_FALLBACK_URL);
-      })
-      .then(function (data) {
+        return null;
+      });
+    var localRequest = fetchDataFrom(DATA_FALLBACK_URL)
+      .catch(function () { return null; });
+
+    dataPromise = Promise.all([liveRequest, localRequest])
+      .then(function (results) {
+        var live = results[0];
+        var local = results[1];
+        if (!live && !local) throw new Error('No se pudo cargar la información de especies');
+        var data = live ? mergeLocalDescriptions(live, local) : local;
         writeDataCache(data);
         return data;
       })
@@ -555,26 +688,32 @@
   }
 
   function speciesListHtml(species) {
+    species = uniqueSpecies(species);
     if (!species || !species.length) {
       return '<p class="ie-notebook-empty">No hay especies para mostrar.</p>';
     }
     return '<div class="ie-species-list">' + species.map(function (sp) {
-      var photo = sp.photos && sp.photos[0];
-      var meta = sp.recordLabel || sp.scientificName || sp.categoryLabel || '';
-      return '<a class="ie-species-item" href="especie.html?id=' + encodeURIComponent(sp.id) + '">' +
+      var photos = sp.photos || namesFrom(sp.imagenes);
+      var photo = photos && photos[0];
+      var name = sp.name || sp.title || '(sin nombre)';
+      var scientific = sp.scientificName || sp.cientifico || '';
+      var meta = sp.recordLabel || scientific || sp.categoryLabel || '';
+      var id = sp.id || (slugify(name) + '-' + slugify(sp.__path || ''));
+      return '<a class="ie-species-item" href="especie.html?id=' + encodeURIComponent(id) + '">' +
         (photo
           ? '<img src="' + escapeHtml(photo) + '" alt="" loading="lazy">'
           : '<span class="ie-species-noimg">🌿</span>') +
-        '<span><strong>' + escapeHtml(sp.name || '(sin nombre)') + '</strong>' +
+        '<span><strong>' + escapeHtml(name) + '</strong>' +
         '<small>' + escapeHtml(meta) + '</small></span>' +
       '</a>';
     }).join('') + '</div>';
   }
 
   function showSpeciesList(title, species, subtitle) {
+    var total = uniqueSpecies(species).length;
     return modal({
       title: title,
-      subtitle: subtitle || (species.length + (species.length === 1 ? ' especie' : ' especies')),
+      subtitle: subtitle || (total + (total === 1 ? ' especie' : ' especies')),
       html: speciesListHtml(species)
     });
   }
@@ -604,37 +743,54 @@
       .filter(Boolean);
   }
 
-  // Agrupa registros independientes que corresponden a la misma especie.
-  // Usa speciesKey (científico o nombre común normalizado). Mantiene el orden
-  // de la lista recibida para elegir el representante (el más reciente primero
-  // si la lista ya viene ordenada por fecha).
+  /* Agrupa avistamientos/registros que corresponden a una misma especie.
+     El grupo conserva todos los registros y elige como representante el más
+     reciente (o el primero si la lista no trae fechas). */
   function groupSpeciesRecords(species) {
     var groups = [];
     var byKey = {};
-    (species || []).forEach(function (sp) {
-      var key = sp.speciesKey || slugify(sp.scientificName || sp.name || sp.id);
+    (species || []).forEach(function (sp, index) {
+      var key = speciesKeyOf(sp) || ('sin-clave-' + index);
       if (!byKey[key]) {
         var group = {
           key: key,
-          name: sp.name,
-          scientificName: sp.scientificName,
+          name: sp.name || sp.title || '(sin nombre)',
+          scientificName: sp.scientificName || sp.cientifico || '',
           representative: sp,
           records: [sp]
         };
         byKey[key] = group;
         groups.push(group);
       } else {
-        byKey[key].records.push(sp);
+        var group = byKey[key];
+        group.records.push(sp);
+        if (recordDateValue(sp) > recordDateValue(group.representative)) {
+          group.representative = sp;
+          group.name = sp.name || sp.title || group.name;
+          group.scientificName = sp.scientificName || sp.cientifico || group.scientificName;
+        }
       }
     });
     return groups;
+  }
+
+  /* Una sola ficha por especie: ideal para contar especies o pintar listados
+     sin repetir la misma especie por cada avistamiento. */
+  function uniqueSpecies(species) {
+    return groupSpeciesRecords(species).map(function (group) {
+      return group.representative;
+    });
+  }
+
+  function countUniqueSpecies(species) {
+    return groupSpeciesRecords(species).length;
   }
 
   function getSpeciesRecords(species, key) {
     var target = (key || '').toString();
     if (!target) return [];
     return (species || []).filter(function (sp) {
-      return (sp.speciesKey || slugify(sp.scientificName || sp.name || sp.id)) === target;
+      return speciesKeyOf(sp) === target;
     });
   }
 
@@ -660,6 +816,9 @@
     speciesUrl: speciesUrl,
     getCategoryPath: getCategoryPath,
     groupSpeciesRecords: groupSpeciesRecords,
+    uniqueSpecies: uniqueSpecies,
+    countUniqueSpecies: countUniqueSpecies,
+    speciesKeyOf: speciesKeyOf,
     getSpeciesRecords: getSpeciesRecords,
     recordsUrl: recordsUrl,
     loadData: loadData,
@@ -678,6 +837,7 @@
     namesFrom: namesFrom,
     slugify: slugify,
     capitalize: capitalize,
+    truncateText: truncateText,
     escapeHtml: escapeHtml,
     cleanValue: cleanValue,
     safeGet: safeGet,

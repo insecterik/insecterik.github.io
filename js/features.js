@@ -27,6 +27,23 @@
     return IE.loadSpecies().catch(function () { return []; });
   }
 
+  function uniqueSpecies(list) {
+    return IE.uniqueSpecies ? IE.uniqueSpecies(list) : (list || []);
+  }
+
+  function speciesGroups(list) {
+    if (IE.groupSpeciesRecords) return IE.groupSpeciesRecords(list);
+    return (list || []).map(function (sp) {
+      return { key: IE.speciesKeyOf(sp), representative: sp, records: [sp] };
+    });
+  }
+
+  function groupsWithRecords(groups, ids) {
+    return (groups || []).filter(function (group) {
+      return group.records.some(function (record) { return ids.indexOf(record.id) !== -1; });
+    });
+  }
+
   /* ── Tema y accesos en la cabecera ────────────────────────── */
   function installHeaderActions() {
     var nav = document.querySelector('.top-header .top-nav') || document.querySelector('.top-header');
@@ -66,7 +83,7 @@
     { name: 'Juego · ¿Cuánto sabes?', sub: 'Quiz, explorador y memoria', href: 'juego.html', icon: '🎮', keywords: 'juego quiz memoria aprender' },
     { name: 'Colecciones', sub: 'Listas temáticas de especies', href: 'colecciones.html', icon: '📚', keywords: 'colecciones listas temas' },
     { name: 'Listas del catálogo', sub: 'Recientes, con más fotos, sin foto…', href: 'listas.html', icon: '🗂', keywords: 'listas recientes fotos taxonomia' },
-    { name: 'Mapa veredal', sub: 'Explora las 15 veredas de Tibirita', href: 'mapa.html', icon: '🗺', keywords: 'mapa veredas tibirita' },
+    { name: 'Mapa veredal', sub: 'Explora las 14 veredas de Tibirita y el Casco Urbano', href: 'mapa.html', icon: '🗺', keywords: 'mapa veredas tibirita' },
     { name: 'Estadísticas', sub: 'Gráficas y colaboradores', href: 'estadisticas.html', icon: '📊', keywords: 'estadisticas graficas datos' },
     { name: 'Línea de tiempo', sub: 'Calendario de observaciones', href: 'linea-tiempo.html', icon: '📅', keywords: 'linea tiempo calendario observaciones fechas meses' },
     { name: 'Comparador de especies', sub: 'Compara dos o tres fichas lado a lado', href: 'comparador.html', icon: '⇄', keywords: 'comparar comparador especies diferencias' }
@@ -132,7 +149,7 @@
         return !q || (page.name + ' ' + page.sub + ' ' + page.keywords).toLowerCase().indexOf(q) !== -1;
       });
 
-      var speciesMatches = species.filter(function (sp) {
+      var speciesMatches = uniqueSpecies(species).filter(function (sp) {
         if (!q) return false;
         return (sp.searchText || (sp.name + ' ' + sp.scientificName).toLowerCase()).indexOf(q) !== -1;
       }).slice(0, 8);
@@ -236,22 +253,23 @@
     getAppSpecies().then(function (species) {
       var favorites = IE.notebook.getFavorites();
       var seen = IE.notebook.getSeen();
-      var byId = {};
-      species.forEach(function (sp) { byId[sp.id] = sp; });
-      var favSpecies = favorites.map(function (id) { return byId[id]; }).filter(Boolean);
-      var seenSpecies = seen.map(function (id) { return byId[id]; }).filter(Boolean);
+      var groups = speciesGroups(species);
+      var favGroups = groupsWithRecords(groups, favorites);
+      var seenGroups = groupsWithRecords(groups, seen);
+      var favSpecies = favGroups.map(function (group) { return group.representative; });
+      var seenSpecies = seenGroups.map(function (group) { return group.representative; });
 
       var html = '<div class="ie-notebook">' +
         '<div class="ie-notebook-stats">' +
           '<div class="ie-notebook-stat"><strong>' + favSpecies.length + '</strong><span>Favoritas</span></div>' +
           '<div class="ie-notebook-stat"><strong>' + seenSpecies.length + '</strong><span>Vistas</span></div>' +
-          '<div class="ie-notebook-stat"><strong>' + species.length + '</strong><span>En el catálogo</span></div>' +
+          '<div class="ie-notebook-stat"><strong>' + groups.length + '</strong><span>En el catálogo</span></div>' +
         '</div>' +
         '<div class="ie-notebook-actions">' +
           '<button class="ie-btn" type="button" data-notebook="export">⬇ Exportar mi libreta</button>' +
           '<button class="ie-btn ie-btn-ghost" type="button" data-notebook="clear">Borrar libreta</button>' +
         '</div>' +
-        progressHtml(seenSpecies.length, species.length) +
+        progressHtml(seenSpecies.length, groups.length) +
         '<h3>★ Favoritas</h3>' +
         (favSpecies.length ? IE.speciesListHtml(favSpecies) : '<div class="ie-notebook-empty">Marca el corazón de una especie para guardarla aquí.</div>') +
         '<h3>✓ Vistas</h3>' +
@@ -291,7 +309,8 @@
   var lastRandomId = null;
 
   function openRandomSpecies() {
-    getAppSpecies().then(function (species) {
+    getAppSpecies().then(function (records) {
+      var species = uniqueSpecies(records);
       if (!species.length) {
         IE.toast('Todavía no hay especies cargadas');
         return;
@@ -393,14 +412,18 @@
     var footer = document.querySelector('footer');
     if (!footer) return;
 
-    getAppSpecies().then(function (species) {
+    getAppSpecies().then(function (records) {
+      var species = uniqueSpecies(records);
+      var currentKey = IE.speciesKeyOf ? IE.speciesKeyOf(sp) : sp.id;
       var related = species.filter(function (item) {
-        return item.id !== sp.id && item.categoryLabel && item.categoryLabel === sp.categoryLabel;
+        return (IE.speciesKeyOf ? IE.speciesKeyOf(item) : item.id) !== currentKey &&
+          item.categoryLabel && item.categoryLabel === sp.categoryLabel;
       });
       if (related.length < 4) {
         var group = sp.grupo || sp.subgrupo || sp.reino;
         var extra = species.filter(function (item) {
-          return item.id !== sp.id && related.indexOf(item) === -1 &&
+          var itemKey = IE.speciesKeyOf ? IE.speciesKeyOf(item) : item.id;
+          return itemKey !== currentKey && related.indexOf(item) === -1 &&
             (group ? item.grupo === group || item.subgrupo === group || item.reino === group : true);
         });
         related = related.concat(extra);

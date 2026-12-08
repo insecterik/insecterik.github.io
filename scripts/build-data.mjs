@@ -49,8 +49,10 @@ function parseFrontMatter(raw) {
   const lines = match[1].split('\n');
   const data = {};
   let currentKey = null;
-  let container = null; // 'array' | 'object' | 'unknown'
+  let container = null; // 'array' | 'object' | 'unknown' | 'block' | 'scalar'
   let pendingObject = null;
+  let blockStyle = null;  // '>' texto plegado | '|' texto literal
+  let scalarQuote = null; // comilla de un escalar que sigue en otras líneas
 
   function flushObjectItem() {
     if (pendingObject && currentKey) {
@@ -61,10 +63,21 @@ function parseFrontMatter(raw) {
   }
 
   for (const line of lines) {
-    if (!line.trim() || /^\s*#/.test(line)) continue;
-
     const indent = line.search(/\S/);
     const trimmed = line.trim();
+
+    // Contenido de un escalar de bloque (>, |): se conserva tal cual.
+    if (container === 'block' && currentKey) {
+      if (!trimmed) {
+        data[currentKey] += '\n';
+      } else {
+        data[currentKey] += (data[currentKey] ? (blockStyle === '|' ? '\n' : ' ') : '') + trimmed;
+      }
+      continue;
+    }
+
+    if (!trimmed) continue;
+    if (indent === 0 && trimmed.charAt(0) === '#') continue;
 
     if (indent === 0) {
       flushObjectItem();
@@ -72,21 +85,61 @@ function parseFrontMatter(raw) {
       if (!kv) continue;
 
       currentKey = kv[1];
-      const value = cleanValue(kv[2]);
-      if (value === '') {
+      const valueRaw = (kv[2] || '').trim();
+      const firstChar = valueRaw.charAt(0);
+      const lastChar = valueRaw.charAt(valueRaw.length - 1);
+      scalarQuote = null;
+      blockStyle = null;
+
+      // Escalares de bloque de YAML: descripcion: >- o descripcion: |
+      if (/^[>|][+-]?$/.test(valueRaw)) {
+        data[currentKey] = '';
+        container = 'block';
+        blockStyle = valueRaw.charAt(0);
+        continue;
+      }
+
+      // Escalar entre comillas que continúa en las líneas siguientes.
+      if ((firstChar === '"' || firstChar === "'") &&
+          (valueRaw.length < 2 || lastChar !== firstChar)) {
+        data[currentKey] = valueRaw.slice(1);
+        container = 'scalar';
+        scalarQuote = firstChar;
+        continue;
+      }
+
+      if (valueRaw === '') {
         data[currentKey] = null;
         container = 'unknown';
-      } else if (value === '[]') {
+      } else if (valueRaw === '[]') {
         data[currentKey] = [];
         container = null;
       } else {
-        data[currentKey] = value;
+        data[currentKey] = cleanValue(valueRaw);
         container = null;
       }
       continue;
     }
 
     if (!currentKey) continue;
+
+    // Continuación de un escalar entre comillas.
+    if (container === 'scalar' && scalarQuote) {
+      data[currentKey] += (data[currentKey] ? ' ' : '') + trimmed;
+      if (trimmed.charAt(trimmed.length - 1) === scalarQuote) {
+        data[currentKey] = data[currentKey].slice(0, -1);
+        scalarQuote = null;
+        container = null;
+      }
+      continue;
+    }
+
+    // Continuación de un escalar plano: YAML lo pliega con un espacio.
+    if (container !== 'array' && container !== 'object' &&
+        typeof data[currentKey] === 'string') {
+      data[currentKey] += (data[currentKey] ? ' ' : '') + trimmed;
+      continue;
+    }
 
     const listItem = /^-\s+(.*)$/.exec(trimmed);
     if (listItem) {

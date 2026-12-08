@@ -221,20 +221,22 @@ collections:
 
     fields:
 
-      - label: "Nombre común"
+      - label: "Nombre común de la especie"
         name: "title"
         widget: "string"
+        hint: "Usa el mismo nombre en todos los avistamientos de esta especie. Para distinguir cada avistamiento, usa el campo «Nombre del registro»."
 
       - label: "Nombre científico"
         name: "cientifico"
         widget: "string"
         required: false
+        hint: "Si varias fichas comparten el mismo nombre científico, el sitio las cuenta como una sola especie."
 
       - label: "Nombre del registro (opcional)"
         name: "registro"
         widget: "string"
         required: false
-        hint: "Úsalo cuando quieras subir más de un avistamiento independiente de la misma especie. Ej.: Avistamiento 1, Juvenil en la quebrada, Registro 2026."
+        hint: "Úsalo cuando quieras subir más de un avistamiento independiente de la misma especie. Ej.: Avistamiento 1, Juvenil en la quebrada, Registro 2026. El nombre de la especie no cambia."
 
       - label: "Grupo General"
         name: "reino"

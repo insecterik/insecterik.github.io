@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-07T05:17:44.232Z",
+  "generatedAt": "2026-12-08T18:56:28.867Z",
   "source": "content/*.md",
   "levels": {
     "reinos": [
@@ -618,7 +618,7 @@
           "/images/uploads/mariposa-rhetus3.jpg"
         ],
         "autor": "InsectErik",
-        "descripcion": [],
+        "descripcion": "",
         "fecha": "2026-09-12T12:43:00.000-05:00",
         "ubicacion": "Vía El Alto de las imágenes",
         "vereda": [
@@ -676,6 +676,26 @@
         "__file": "araña-lince.md"
       },
       {
+        "title": "Araña X",
+        "reino": "Fauna",
+        "grupo": "Invertebrados",
+        "subgrupo": "Arácnidos",
+        "categoria": "Arácnidos",
+        "fecha": "2026-11-06T17:00:00.000-05:00",
+        "ubicacion": "Fuguntá Alto",
+        "vereda": [
+          "FUGUNTÁ"
+        ],
+        "imagenes": [
+          "/images/uploads/whatsapp-image-2026-12-05-at-3.53.15-pm-1-.jpeg"
+        ],
+        "autores": [
+          "Gloria Muñoz Bermúdez"
+        ],
+        "__path": "content/especies/araña-x.md",
+        "__file": "araña-x.md"
+      },
+      {
         "imagenes": [
           "/images/uploads/whatsapp-image-2026-10-07-at-2.46.38-pm-4-.jpeg",
           "/images/uploads/whatsapp-image-2026-10-07-at-2.46.38-pm-5-.jpeg"
@@ -699,6 +719,115 @@
         "__file": "ardilla-de-cola-roja.md"
       },
       {
+        "title": "Avispa Icneumónida (parasitoide)",
+        "cientifico": "Ichneumonidae",
+        "reino": "Fauna",
+        "grupo": "Invertebrados",
+        "subgrupo": "Insectos",
+        "categoria": "Himenópteros",
+        "subcategoria": "Avispas",
+        "fecha": "2026-11-07T15:06:00.000-05:00",
+        "ubicacion": "Observada en la Cueva del Soriano",
+        "vereda": [
+          "SOATAMA"
+        ],
+        "imagenes": [
+          "/images/uploads/avispa.jpg",
+          "/images/uploads/avispa2.jpg"
+        ],
+        "autores": [
+          "Alejandro Arturo Bernal Muñoz"
+        ],
+        "__path": "content/especies/avispa-icneumónida-parasitoide.md",
+        "__file": "avispa-icneumónida-parasitoide.md"
+      },
+      {
+        "title": "Caballito del Diablo",
+        "cientifico": "Zygoptera",
+        "reino": "Fauna",
+        "grupo": "Invertebrados",
+        "subgrupo": "Insectos",
+        "categoria": "Odonatos",
+        "subcategoria": "Caballitos del diablo",
+        "fecha": "2026-09-12T12:14:00.000-05:00",
+        "ubicacion": "Vía hacia El Alto de las imágenes",
+        "vereda": [
+          "CAÑADAS"
+        ],
+        "imagenes": [
+          "/images/uploads/caballito.jpg"
+        ],
+        "autores": [
+          "InsectErik"
+        ],
+        "__path": "content/especies/caballito-del-diablo.md",
+        "__file": "caballito-del-diablo.md"
+      },
+      {
+        "title": "Culebra Boba",
+        "cientifico": "Mastigodryas boddaerti",
+        "reino": "Fauna",
+        "grupo": "Vertebrados",
+        "subgrupo": "Reptiles",
+        "categoria": "Reptiles",
+        "subcategoria": "Reptiles Terrestres",
+        "fecha": "2026-09-22T10:32:00.000-05:00",
+        "ubicacion": "Tomada en el vivero municipal atrás de la Planta de Tratamiento de Agua",
+        "vereda": [
+          "CASCO URBANO"
+        ],
+        "imagenes": [
+          "/images/uploads/whatsapp-image-2026-10-07-at-2.46.38-pm-16-.jpeg"
+        ],
+        "autores": [
+          "Jhonatan Rodríguez"
+        ],
+        "__path": "content/especies/culebra-boba.md",
+        "__file": "culebra-boba.md"
+      },
+      {
+        "title": "Culebra de Pantano",
+        "cientifico": "Erythrolamprus epinephelus",
+        "reino": "Fauna",
+        "grupo": "Vertebrados",
+        "subgrupo": "Reptiles",
+        "categoria": "Reptiles",
+        "subcategoria": "Reptiles Terrestres",
+        "fecha": "2026-05-16T15:44:00.000-05:00",
+        "vereda": [
+          "MEDIO QUEBRADAS"
+        ],
+        "imagenes": [
+          "/images/uploads/whatsapp-image-2026-10-07-at-2.46.38-pm-13-.jpeg"
+        ],
+        "autores": [
+          "Luis Miguel Martín Montenegro"
+        ],
+        "__path": "content/especies/culebra-de-pantano.md",
+        "__file": "culebra-de-pantano.md"
+      },
+      {
+        "title": "Escarabajo",
+        "cientifico": "Scarabaeoidea",
+        "reino": "Fauna",
+        "grupo": "Invertebrados",
+        "subgrupo": "Insectos",
+        "categoria": "Coleópteros",
+        "subcategoria": "Escarabajos",
+        "fecha": "2026-09-12T11:39:00.000-05:00",
+        "vereda": [
+          "CAÑADAS"
+        ],
+        "imagenes": [
+          "/images/uploads/largeee.jpg"
+        ],
+        "autores": [
+          "InsectErik"
+        ],
+        "__path": "content/especies/escarabajo.md",
+        "__file": "escarabajo.md"
+      },
+      {
         "imagenes": [
           "/images/uploads/whatsapp-image-2026-10-06-at-1.51.15-pm-2-.jpeg",
           "/images/uploads/whatsapp-image-2026-10-06-at-1.51.15-pm-3-.jpeg"
@@ -711,7 +840,7 @@
         "subgrupo": "Aves",
         "categoria": "Aves",
         "subcategoria": "Aves voladoras",
-        "descripcion": [],
+        "descripcion": "",
         "fecha": "2026-07-16T12:50:00.000-05:00",
         "vereda": [
           "MEDIO QUEBRADAS"
@@ -743,6 +872,70 @@
         "__file": "hongo-matamoscas.md"
       },
       {
+        "title": "Lagartija Bombillo Estriada",
+        "cientifico": "Riama striata",
+        "reino": "Fauna",
+        "grupo": "Vertebrados",
+        "subgrupo": "Reptiles",
+        "categoria": "Reptiles",
+        "subcategoria": "Reptiles Terrestres",
+        "fecha": "2024-07-24T16:04:00.000-05:00",
+        "vereda": [
+          "SOCUATA"
+        ],
+        "imagenes": [
+          "/images/uploads/whatsapp-image-2026-10-07-at-2.46.38-pm-18-.jpeg",
+          "/images/uploads/whatsapp-image-2026-10-07-at-2.46.38-pm-19-.jpeg"
+        ],
+        "autores": [
+          "Luis Miguel Martín Montenegro"
+        ],
+        "__path": "content/especies/lagartija-bombillo-estriada.md",
+        "__file": "lagartija-bombillo-estriada.md"
+      },
+      {
+        "title": "Lagarto/Lagartija Abaniquillo",
+        "cientifico": "Anolis sp.",
+        "reino": "Fauna",
+        "grupo": "Vertebrados",
+        "subgrupo": "Reptiles",
+        "categoria": "Reptiles",
+        "subcategoria": "Reptiles Terrestres",
+        "fecha": "2024-07-20T15:57:00.000-05:00",
+        "vereda": [
+          "SOCUATA"
+        ],
+        "imagenes": [
+          "/images/uploads/whatsapp-image-2026-10-07-at-2.46.38-pm-17-.jpeg"
+        ],
+        "autores": [
+          "Luis Miguel Martín Montenegro"
+        ],
+        "__path": "content/especies/lagarto-lagartija-abaniquillo.md",
+        "__file": "lagarto-lagartija-abaniquillo.md"
+      },
+      {
+        "title": "Lagarto",
+        "reino": "Fauna",
+        "grupo": "Vertebrados",
+        "subgrupo": "Reptiles",
+        "categoria": "Reptiles",
+        "subcategoria": "Reptiles Terrestres",
+        "fecha": "2025-08-22T15:44:00.000-05:00",
+        "vereda": [
+          "FUGUNTÁ"
+        ],
+        "imagenes": [
+          "/images/uploads/whatsapp-image-2026-10-07-at-2.46.38-pm-14-.jpeg",
+          "/images/uploads/whatsapp-image-2026-10-07-at-2.46.38-pm-15-.jpeg"
+        ],
+        "autores": [
+          "Luis Miguel Martín Montenegro"
+        ],
+        "__path": "content/especies/lagarto.md",
+        "__file": "lagarto.md"
+      },
+      {
         "imagenes": [
           "/images/uploads/whatsapp-image-2026-10-06-at-1.57.39-pm-5-.jpeg"
         ],
@@ -754,7 +947,7 @@
         "subgrupo": "Insectos",
         "categoria": "Lepidópteros",
         "subcategoria": "Mariposas nocturnas o Polillas",
-        "descripcion": [],
+        "descripcion": "",
         "fecha": "2026-08-26T19:30:00.000-05:00",
         "ubicacion": "Observada cerca a la Quebrada Los Carranza",
         "vereda": [
@@ -765,6 +958,97 @@
         ],
         "__path": "content/especies/larva-de-polilla.md",
         "__file": "larva-de-polilla.md"
+      },
+      {
+        "title": "Mariposa azul metalizada",
+        "cientifico": "Rhetus sp.",
+        "reino": "Fauna",
+        "grupo": "Invertebrados",
+        "subgrupo": "Insectos",
+        "categoria": "Lepidópteros",
+        "subcategoria": "Mariposas diurnas",
+        "descripcion": "Se observó cerca a un cultivo de café.",
+        "fecha": "2026-11-06T12:17:00.000-05:00",
+        "ubicacion": "Fuguntá Alto",
+        "vereda": [
+          "FUGUNTÁ"
+        ],
+        "imagenes": [
+          "/images/uploads/whatsapp-image-2026-12-05-at-3.53.15-pm-2-.jpeg"
+        ],
+        "autores": [
+          "Gloria Muñoz Bermúdez"
+        ],
+        "__path": "content/especies/mariposa-azul-metalizada.md",
+        "__file": "mariposa-azul-metalizada.md"
+      },
+      {
+        "title": "Mariposa Chocolatosa",
+        "cientifico": "Siproeta epaphus",
+        "reino": "Fauna",
+        "grupo": "Invertebrados",
+        "subgrupo": "Insectos",
+        "categoria": "Lepidópteros",
+        "subcategoria": "Mariposas diurnas",
+        "descripcion": "Se observó cerca a un cultivo de café.",
+        "fecha": "2026-11-05T15:15:00.000-05:00",
+        "ubicacion": "Tomada en Fuguntá Alto",
+        "vereda": [
+          "FUGUNTÁ"
+        ],
+        "imagenes": [
+          "/images/uploads/whatsapp-image-2026-12-05-at-3.53.14-pm.jpeg"
+        ],
+        "autores": [
+          "Gloria Muñoz Bermúdez"
+        ],
+        "__path": "content/especies/mariposa-chocolatosa.md",
+        "__file": "mariposa-chocolatosa.md"
+      },
+      {
+        "title": "Mariposa delicadita",
+        "cientifico": "Oressinoma typhla",
+        "reino": "Fauna",
+        "grupo": "Invertebrados",
+        "subgrupo": "Insectos",
+        "categoria": "Lepidópteros",
+        "subcategoria": "Mariposas diurnas",
+        "descripcion": "Se observó cerca a un cultivo de café.",
+        "fecha": "2026-11-06T14:00:00.000-05:00",
+        "ubicacion": "Fuguntá Alto",
+        "vereda": [
+          "FUGUNTÁ"
+        ],
+        "imagenes": [
+          "/images/uploads/whatsapp-image-2026-12-05-at-3.53.15-pm.jpeg"
+        ],
+        "autores": [
+          "Gloria Muñoz Bermúdez"
+        ],
+        "__path": "content/especies/mariposa-delicadita.md",
+        "__file": "mariposa-delicadita.md"
+      },
+      {
+        "title": "Mariposa perezosa",
+        "cientifico": "Actinote sp.",
+        "reino": "Fauna",
+        "grupo": "Invertebrados",
+        "subgrupo": "Insectos",
+        "categoria": "Lepidópteros",
+        "subcategoria": "Mariposas diurnas",
+        "fecha": "2026-11-07T15:01:00.000-05:00",
+        "ubicacion": "Tomada cerca a la Cueva del Soriano",
+        "vereda": [
+          "SOATAMA"
+        ],
+        "imagenes": [
+          "/images/uploads/mariposa-perezosa.jpg"
+        ],
+        "autores": [
+          "InsectErik"
+        ],
+        "__path": "content/especies/mariposa-perezosa.md",
+        "__file": "mariposa-perezosa.md"
       },
       {
         "imagenes": [
@@ -778,7 +1062,7 @@
         "subgrupo": "Insectos",
         "categoria": "Lepidópteros",
         "subcategoria": "Mariposas diurnas",
-        "descripcion": [],
+        "descripcion": "",
         "fecha": "2026-09-16T13:19:00.000-05:00",
         "vereda": [
           "CASCO"
@@ -788,6 +1072,51 @@
         ],
         "__path": "content/especies/mariposa-saltarina.md",
         "__file": "mariposa-saltarina.md"
+      },
+      {
+        "title": "Mariposa Sátira o satírida",
+        "cientifico": "Hermeuptychia sp.",
+        "reino": "Fauna",
+        "grupo": "Invertebrados",
+        "subgrupo": "Insectos",
+        "categoria": "Lepidópteros",
+        "subcategoria": "Mariposas diurnas",
+        "descripcion": "También llamada Mariposa Marrón de Pastizal. Se observó cerca a un cultivo de café.",
+        "fecha": "2026-11-06T12:10:00.000-05:00",
+        "ubicacion": "Tomada en Fuguntá Alto",
+        "vereda": [
+          "FUGUNTÁ"
+        ],
+        "imagenes": [
+          "/images/uploads/whatsapp-image-2026-12-05-at-3.53.14-pm-3-.jpeg"
+        ],
+        "autores": [
+          "Gloria Muñoz Bermúdez"
+        ],
+        "__path": "content/especies/mariposa-sátira-o-satírida.md",
+        "__file": "mariposa-sátira-o-satírida.md"
+      },
+      {
+        "title": "Mariposa X",
+        "reino": "Fauna",
+        "grupo": "Invertebrados",
+        "subgrupo": "Insectos",
+        "categoria": "Lepidópteros",
+        "subcategoria": "Mariposas diurnas",
+        "fecha": "2026-11-05T16:30:00.000-05:00",
+        "ubicacion": "Tomada en Fuguntá Alto",
+        "vereda": [
+          "FUGUNTÁ"
+        ],
+        "imagenes": [
+          "/images/uploads/whatsapp-image-2026-12-05-at-3.53.14-pm-1-.jpeg",
+          "/images/uploads/whatsapp-image-2026-12-05-at-3.53.14-pm-2-.jpeg"
+        ],
+        "autores": [
+          "Gloria Muñoz Bermúdez"
+        ],
+        "__path": "content/especies/mariposa-x.md",
+        "__file": "mariposa-x.md"
       },
       {
         "imagenes": [
@@ -847,9 +1176,9 @@
         "subgrupo": "Insectos",
         "categoria": "Lepidópteros",
         "subcategoria": "Mariposas diurnas",
-        "descripcion": [],
+        "descripcion": "",
         "fecha": "2026-05-11T16:40:00.000-05:00",
-        "ubicacion": [],
+        "ubicacion": "",
         "vereda": [
           "RESGUARDO"
         ],
@@ -895,7 +1224,7 @@
         "subgrupo": "Insectos",
         "categoria": "Lepidópteros",
         "subcategoria": "Mariposas nocturnas o Polillas",
-        "descripcion": [],
+        "descripcion": "",
         "fecha": "2026-09-16T07:00:00.000-05:00",
         "vereda": [
           "CASCO"
@@ -929,6 +1258,48 @@
         "__file": "polilla-posiblemente-del-género-coronidia.md"
       },
       {
+        "title": "Polilla tigre",
+        "cientifico": "Eucereon sp.",
+        "reino": "Fauna",
+        "grupo": "Invertebrados",
+        "subgrupo": "Insectos",
+        "categoria": "Lepidópteros",
+        "subcategoria": "Mariposas nocturnas o Polillas",
+        "fecha": "2026-11-07T07:12:00.000-05:00",
+        "ubicacion": "Observada cerca al Puesto de Salud",
+        "vereda": [
+          "CASCO URBANO"
+        ],
+        "imagenes": [
+          "/images/uploads/polilla-tigre.jpg"
+        ],
+        "autores": [
+          "InsectErik"
+        ],
+        "__path": "content/especies/polilla-tigre.md",
+        "__file": "polilla-tigre.md"
+      },
+      {
+        "title": "Polilla",
+        "reino": "Fauna",
+        "grupo": "Invertebrados",
+        "subgrupo": "Insectos",
+        "categoria": "Lepidópteros",
+        "subcategoria": "Mariposas nocturnas o Polillas",
+        "fecha": "2026-11-11T07:30:00.000-05:00",
+        "vereda": [
+          "CASCO URBANO"
+        ],
+        "imagenes": [
+          "/images/uploads/polilla.jpg"
+        ],
+        "autores": [
+          "InsectErik"
+        ],
+        "__path": "content/especies/polilla.md",
+        "__file": "polilla.md"
+      },
+      {
         "imagenes": [
           "/images/uploads/whatsapp-image-2026-10-06-at-1.57.39-pm-2-.jpeg"
         ],
@@ -940,7 +1311,7 @@
         "subgrupo": "Insectos",
         "categoria": "Lepidópteros",
         "subcategoria": "Mariposas nocturnas o Polillas",
-        "descripcion": [],
+        "descripcion": "",
         "fecha": "2026-09-02T14:23:00.000-05:00",
         "vereda": [
           "CASCO"
@@ -950,29 +1321,6 @@
         ],
         "__path": "content/especies/polillas-cuatro-espejos.md",
         "__file": "polillas-cuatro-espejos.md"
-      },
-      {
-        "title": "prueba",
-        "cientifico": "prueba",
-        "reino": "Hongos (Fungi)",
-        "grupo": [],
-        "subgrupo": "Hongos",
-        "fecha": "2026-11-05T14:40:00.000-06:00",
-        "ubicacion": "centro",
-        "vereda": [
-          "CASCO URBANO",
-          "SOATAMA",
-          "LAGUNA"
-        ],
-        "imagenes": [
-          "/images/uploads/whatsapp-image-2026-10-07-at-2.46.38-pm-1-.jpeg"
-        ],
-        "autores": [
-          "thomas",
-          "thomi"
-        ],
-        "__path": "content/especies/prueba.md",
-        "__file": "prueba.md"
       },
       {
         "imagenes": [
@@ -986,7 +1334,7 @@
         "subgrupo": "Insectos",
         "categoria": "Lepidópteros",
         "subcategoria": "Mariposas diurnas",
-        "descripcion": [],
+        "descripcion": "",
         "fecha": "2026-08-04T11:36:00.000-05:00",
         "ubicacion": "Observada cerca al sitio turístico La Chorrera de Tibirita",
         "vereda": [
@@ -1026,7 +1374,7 @@
     "colecciones": [
       {
         "title": "Mariposas azules",
-        "imagen": "/images/uploads/1000053270.png",
+        "imagen": "/images/uploads/whatsapp-image-2026-12-05-at-3.53.15-pm-2-.jpeg",
         "especies": [
           "Mariposa azul metalizada"
         ],

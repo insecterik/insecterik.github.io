@@ -196,7 +196,9 @@
       var date = fmtDate(sp.date);
       var author = (sp.autores && sp.autores.length ? sp.autores.join(', ') : '');
       var desc = (sp.description || '').trim();
-      if (desc.length > 160) desc = desc.slice(0, 157).trim() + '…';
+      if (desc) desc = (window.IE && IE.truncateText)
+        ? IE.truncateText(desc, 160)
+        : desc;
       return '<article class="record-card">' +
         '<div class="record-photo">' +
           (photo ? '<img src="' + esc(photo) + '" alt="' + esc(name) + '" loading="lazy">' : '<div class="noimg">🌿</div>') +

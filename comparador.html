@@ -239,19 +239,15 @@
     gap:9px;
   }
   .compare-species-photo{
-    width:100%;
-    height:112px;
-    border-radius:12px;
+    width:162px;
     object-fit:cover;
-    background:#e8f0ec;
-    display:flex;
     align-items:center;
     justify-content:center;
     font-size:30px;
     color:var(--gris-texto);
     overflow:hidden;
   }
-  .compare-species-photo img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .compare-species-photo img{ width:70%; object-fit:cover; display:block; border-radius: 12px;}
   .compare-species-head strong{
     font-size:16px;
     line-height:1.25;
@@ -424,6 +420,7 @@
   'use strict';
 
   var species = [];
+  var allRecords = [];
   var selected = [];
   var onlyDifferences = false;
   var pickA = document.getElementById('pickA');
@@ -444,7 +441,10 @@
   }
 
   function byId(id) {
-    return species.filter(function (sp) { return sp.id === id; })[0] || null;
+    var found = species.filter(function (sp) { return sp.id === id; })[0];
+    if (found) return found;
+    // Enlaces antiguos pueden apuntar a un registro concreto de la especie.
+    return allRecords.filter(function (sp) { return sp.id === id; })[0] || null;
   }
 
   function selectedSpecies() {
@@ -700,7 +700,9 @@
     }
 
     window.IE.loadSpecies().then(function (list) {
-      species = list.slice().sort(function (a, b) {
+      allRecords = list.slice();
+      var unique = (window.IE && IE.uniqueSpecies) ? IE.uniqueSpecies(list) : list;
+      species = unique.slice().sort(function (a, b) {
         return a.name.localeCompare(b.name, 'es');
       });
       initFromUrl();

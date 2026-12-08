@@ -597,6 +597,7 @@
 
   // ── MINI PARSER DE FRONT MATTER YAML (igual al usado en especie.html: soporta listas) ──
   function parseFrontMatter(raw) {
+    if (window.IE && typeof IE.parseFrontMatter === 'function') return IE.parseFrontMatter(raw);
     raw = raw.replace(/\r\n/g, '\n');
     var match = /^---\s*\n([\s\S]*?)\n---/.exec(raw);
     if (!match) return {};
@@ -672,10 +673,19 @@
       };
     });
 
+    // Cuenta especies distintas por vereda: dos avistamientos de la misma
+    // especie no deben sumar como dos especies.
+    var especiesPorVereda = {};
     allSpecies.forEach(function(sp){
+      var clave = sp.speciesKey || sp.id;
       sp.vereda.forEach(function(v){
-        veredaCounts[v] = (veredaCounts[v] || 0) + 1;
+        if (!especiesPorVereda[v]) especiesPorVereda[v] = {};
+        especiesPorVereda[v][clave] = true;
       });
+    });
+    veredaCounts = {};
+    Object.keys(especiesPorVereda).forEach(function(v){
+      veredaCounts[v] = Object.keys(especiesPorVereda[v]).length;
     });
 
     maxVeredaCount = Math.max.apply(null, Object.keys(veredaCounts).map(function (v) {
@@ -737,6 +747,15 @@
     if(!countsReady) return '';
     var n = veredaCounts[vereda] || 0;
     return n + (n === 1 ? ' especie' : ' especies');
+  }
+
+  function contarEspeciesEnVeredas(veredas){
+    var coincidentes = allSpecies.filter(function(sp){
+      return sp.vereda.some(function(v){ return veredas.indexOf(v) !== -1; });
+    });
+    return (window.IE && IE.countUniqueSpecies)
+      ? IE.countUniqueSpecies(coincidentes)
+      : coincidentes.length;
   }
 
   function heatOpacity(vereda){
@@ -940,7 +959,7 @@
       if (veredasSeleccionadas.length === 1) {
         especiesEl.textContent = textoConteo(veredasSeleccionadas[0]);
       } else {
-        var total = veredasSeleccionadas.reduce(function(sum, v){ return sum + (veredaCounts[v] || 0); }, 0);
+        var total = contarEspeciesEnVeredas(veredasSeleccionadas);
         especiesEl.textContent = total + (total === 1 ? ' especie' : ' especies');
       }
     }
@@ -1021,7 +1040,7 @@
       if (badge) badge.textContent = cameFromRecord ? 'Vereda de este registro' : 'Vereda seleccionada';
     } else {
       nombre.textContent = veredas.map(capitalize).join(', ');
-      var total = veredas.reduce(function(sum, v){ return sum + (veredaCounts[v] || 0); }, 0);
+      var total = contarEspeciesEnVeredas(veredas);
       especiesEl.textContent = countsReady ? (total + (total === 1 ? ' especie' : ' especies')) : '';
       select.value = '';
       if (badge) badge.textContent = cameFromRecord ? 'Veredas de este registro' : 'Veredas seleccionadas';
@@ -1077,9 +1096,12 @@
       ? 'Especies registradas en ' + capitalize(veredas[0])
       : 'Especies registradas en ' + veredas.map(capitalize).join(', ');
 
-    especiesFiltradasActuales = allSpecies.filter(function(sp){
+    var coincidentes = allSpecies.filter(function(sp){
       return sp.vereda.some(function(v){ return veredas.indexOf(v) !== -1; });
     });
+    especiesFiltradasActuales = (window.IE && IE.uniqueSpecies)
+      ? IE.uniqueSpecies(coincidentes)
+      : coincidentes;
     especiesMostradas = 0;
     grid.innerHTML = '';
     section.style.display = 'block';
@@ -1191,13 +1213,14 @@
 
   // Últimas especies de una vereda, más recientes primero (por fecha de observación)
   function ultimasEspeciesDeVereda(vereda){
-    return allSpecies
+    var registros = allSpecies
       .filter(function(sp){ return sp.vereda.indexOf(vereda) !== -1; })
       .sort(function(a, b){
         var da = a.fecha ? new Date(a.fecha).getTime() : -Infinity;
         var db = b.fecha ? new Date(b.fecha).getTime() : -Infinity;
         return db - da;
       });
+    return (window.IE && IE.uniqueSpecies) ? IE.uniqueSpecies(registros) : registros;
   }
 
   function renderTooltipFotos(vereda){

@@ -444,7 +444,7 @@
     </div>
 
     <div class="ie-trail-reward" id="trailReward" hidden>
-      <p class="ie-reward-kicker">¡Felicidades, explorador!</p>
+      <p class="ie-reward-kicker">¡Felicidades explorador!</p>
       <h2>Encontraste la Espada de la Sabiduría</h2>
       <div class="ie-reward-sword">
         <svg viewBox="0 0 160 240" role="img" aria-label="Espada de la Sabiduría en pixel art" shape-rendering="crispEdges">
@@ -1377,10 +1377,14 @@
   }
 
   function speciesMatchingPath(path) {
-    return state.species.filter(function (sp) {
+    var matching = state.species.filter(function (sp) {
       return path.every(function (step) {
         return val(sp, step.key).toLowerCase() === step.value.toLowerCase();
       });
+    });
+    // Una entrada por especie, aunque haya varios avistamientos de la misma.
+    return groupSpeciesPool(matching).map(function (group) {
+      return group.records[0];
     });
   }
 

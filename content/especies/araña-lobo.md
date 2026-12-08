@@ -2,9 +2,9 @@
 title: Araña Lobo
 cientifico: subfamilia Lycosinae
 reino: Fauna
-grupo: Vertebrados
-subgrupo: Arácnidos
-categoria: Arácnidos
+grupo: Invertebrados
+subgrupo: ""
+categoria: ""
 subcategoria: ""
 fecha: 2017-05-17T13:37:00.000-05:00
 vereda:

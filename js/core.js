@@ -173,7 +173,7 @@
      Intenta no cortar una palabra a la mitad. */
   function truncateText(text, maxLength) {
     var clean = (text == null ? '' : String(text)).trim();
-    var limit = maxLength || 160;
+    var limit = maxLength || 85;
     if (clean.length <= limit) return clean;
     var cut = clean.slice(0, limit);
     var lastSpace = cut.lastIndexOf(' ');

@@ -1,5 +1,5 @@
 ---
-title: Mariposa azul metalizada
+title: Mariposa azul de alas largas
 cientifico: Rhetus dysonii ssp. caligosus
 reino: Fauna
 grupo: Invertebrados

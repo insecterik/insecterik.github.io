@@ -2,6 +2,9 @@
 title: abeja
 cientifico: " al as dljfasl"
 reino: Fauna
+grupo: Invertebrados
+subgrupo: Anélidos
+categoria: Aves
 descripcion: El tren salió puntual a las siete de la mañana, dejando atrás la
   neblina del valle. En el asiento de al lado, alguien leía una revista doblada
   con cuidado mientras el café se enfriaba poco a poco. A mitad del camino, una

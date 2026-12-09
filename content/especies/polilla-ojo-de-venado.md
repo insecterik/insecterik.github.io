@@ -11,7 +11,7 @@ fecha: 2015-07-09T10:32:00.000-05:00
 vereda:
   - LLANOS
 imagenes:
-  - /images/uploads/larvas.jpeg
+  - /images/uploads/larvas1.jpeg
 autores:
   - InsectErik
 ---

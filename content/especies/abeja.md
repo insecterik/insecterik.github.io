@@ -14,4 +14,5 @@ imagenes:
   - /images/uploads/1000081200.webp
 autores:
   - thomi
+  - thomi
 ---

@@ -11,7 +11,7 @@ ubicacion: Observada en el Alto de las imágenes
 vereda:
   - CAÑADAS
 imagenes:
-  - /images/uploads/reina.jpg
+  - /images/uploads/reina1-1-.jpg
 autores:
   - InsectErik
 ---

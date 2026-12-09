@@ -542,6 +542,7 @@
     trail: {
       mapIndex: 0,
       route: [],
+      usedKeys: {},
       attempts: 0,
       bests: {},
       near: -1,
@@ -883,47 +884,46 @@
     return shuffle(names);
   }
 
+  function pickRouteGroups(groups, length) {
+    var usedKeys = state.trail.usedKeys || (state.trail.usedKeys = {});
+    var fresh = shuffle(groups.filter(function (group) { return !usedKeys[group.key]; }));
+    var chosen = [];
+    var inRoute = {};
+
+    function take(group) {
+      if (!group || inRoute[group.key] || chosen.length >= length) return;
+      inRoute[group.key] = true;
+      usedKeys[group.key] = true;
+      chosen.push(group);
+    }
+
+    fresh.slice(0, length).forEach(take);
+
+    // Si ya salieron todas las especies disponibles, reinicia el ciclo sin
+    // repetir dentro de la misma ruta.
+    if (chosen.length < length) {
+      usedKeys = {};
+      chosen.forEach(function (group) { usedKeys[group.key] = true; });
+      state.trail.usedKeys = usedKeys;
+
+      shuffle(groups).forEach(take);
+    }
+
+    return chosen;
+  }
+
   function buildRoute(map) {
-    // Agrupa por especie contando todos sus registros, pero para la parada
-    // solo se puede elegir un registro que tenga foto.
+    // Agrupa por especie con foto; todas las especies tienen la misma
+    // probabilidad de aparecer y no se repiten hasta completar el catálogo.
     var groups = groupSpeciesPool(state.species).map(function (group) {
       var playable = group.records.filter(hasPhoto);
       if (!playable.length) return null;
-      return { key: group.key, records: playable, totalRecords: group.records.length };
+      return { key: group.key, records: playable };
     }).filter(Boolean);
     if (!groups.length) groups = groupSpeciesPool(state.species.slice());
 
     var length = Math.min(map.stops.length, groups.length);
-    var shuffledGroups = shuffle(groups);
-    var chosenGroups = [];
-    var used = {};
-
-    function takeGroup(group) {
-      if (!group || used[group.key] || chosenGroups.length >= length) return;
-      used[group.key] = true;
-      chosenGroups.push(group);
-    }
-
-    // Las especies con varios registros entran siempre que quepan en la ruta,
-    // así no quedan fuera solo por azar.
-    var multi = shuffledGroups.filter(function (group) { return group.totalRecords > 1; });
-    multi.forEach(takeGroup);
-
-    // Completar la ruta con especies distintas. Las que tienen más registros
-    // pesan más, pero cada especie ocupa una sola parada.
-    var rest = shuffledGroups.filter(function (group) { return !used[group.key]; });
-    while (chosenGroups.length < length && rest.length) {
-      var totalWeight = 0;
-      rest.forEach(function (group) { totalWeight += group.totalRecords; });
-      var pick = Math.random() * totalWeight;
-      var index = 0;
-      for (; index < rest.length; index++) {
-        pick -= rest[index].totalRecords;
-        if (pick <= 0) break;
-      }
-      if (index >= rest.length) index = rest.length - 1;
-      takeGroup(rest.splice(index, 1)[0]);
-    }
+    var chosenGroups = pickRouteGroups(groups, length);
 
     return chosenGroups.map(function (group, index) {
       var target = pickSpeciesRecord(group);

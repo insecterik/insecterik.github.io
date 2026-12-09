@@ -5,13 +5,96 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Administrador - Biodiversidad de Tibirita</title>
   <style>
-    .ie-importer-toggle{
+    .ie-admin-dock{
       position:fixed; right:16px; bottom:16px; z-index:99999;
+      display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;
+    }
+    .ie-importer-toggle{
       background:#16332f; color:#fff; border:none; border-radius:999px;
       padding:12px 18px; font:600 14px/1.2 "Segoe UI", Arial, sans-serif;
       box-shadow:0 8px 24px rgba(0,0,0,.22); cursor:pointer;
     }
     .ie-importer-toggle:hover{ background:#1c3f3a; }
+    .ie-importer-toggle.search-btn{
+      background:#2ecc71; color:#16332f; font-weight:700;
+    }
+    .ie-importer-toggle.search-btn:hover{ background:#27b863; }
+
+    /* Buscador rápido en los paneles del admin */
+    .ie-panel-search{
+      position:fixed; top:68px; right:18px; width:min(460px, calc(100vw - 36px));
+      z-index:99998; background:#fff; border:1px solid #d4e3db; border-radius:14px;
+      box-shadow:0 14px 40px rgba(0,0,0,.16); padding:12px;
+      font:14px/1.4 "Segoe UI", Arial, sans-serif; color:#1f2d2a;
+      display:none;
+    }
+    .ie-panel-search.is-visible{ display:block; }
+    .ie-ps-head{
+      display:flex; align-items:center; gap:8px; margin-bottom:8px;
+    }
+    .ie-ps-input-wrap{
+      position:relative; flex:1; min-width:0;
+    }
+    .ie-ps-input{
+      width:100%; box-sizing:border-box; padding:9px 32px 9px 12px;
+      border:1.5px solid #c9dad1; border-radius:10px; font:inherit;
+      background:#f8fbf9; color:#16332f; outline:none;
+    }
+    .ie-ps-input:focus{ border-color:#2ecc71; background:#fff; }
+    .ie-ps-clear{
+      position:absolute; right:8px; top:50%; transform:translateY(-50%);
+      border:none; background:transparent; color:#6b7d77; font-size:16px;
+      cursor:pointer; padding:2px 4px; display:none;
+    }
+    .ie-ps-clear.show{ display:block; }
+    .ie-ps-scope{
+      padding:8px 10px; border:1px solid #cfdad5; border-radius:10px;
+      background:#fff; color:#16332f; font:600 12px/1.2 "Segoe UI", Arial, sans-serif;
+      max-width:155px; cursor:pointer;
+    }
+    .ie-ps-meta{
+      display:flex; align-items:center; justify-content:space-between; gap:8px;
+      font-size:12px; color:#5a6b66; margin-bottom:6px;
+    }
+    .ie-ps-refresh{
+      border:none; background:#eef4f1; color:#16332f; border-radius:8px;
+      padding:4px 8px; font:600 11px/1 "Segoe UI", Arial, sans-serif; cursor:pointer;
+    }
+    .ie-ps-refresh:hover{ background:#dce9e2; }
+    .ie-ps-results{
+      max-height:min(46vh, 360px); overflow:auto;
+      display:flex; flex-direction:column; gap:6px;
+    }
+    .ie-ps-results:empty{ display:none; }
+    .ie-ps-item{
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      padding:9px 11px; border:1px solid #e4ede8; border-radius:10px;
+      background:#fbfdfc; text-decoration:none; color:inherit; cursor:pointer;
+      transition:border-color .15s, background .15s;
+    }
+    .ie-ps-item:hover{ border-color:#2ecc71; background:#f2fbf6; }
+    .ie-ps-item-main{ min-width:0; flex:1; }
+    .ie-ps-item-title{
+      font-weight:700; color:#16332f; font-size:13.5px;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    .ie-ps-item-sub{
+      font-size:12px; color:#5a6b66;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    .ie-ps-item-sub em{ font-style:italic; }
+    .ie-ps-item-action{
+      flex-shrink:0; font-size:12px; font-weight:700; color:#1a7a45;
+      background:#e7f8ef; padding:5px 9px; border-radius:999px;
+    }
+    .ie-ps-empty{
+      padding:10px; text-align:center; font-size:12.5px; color:#6c7d77;
+    }
+
+    @media (max-width: 720px){
+      .ie-panel-search{ top:auto; bottom:72px; right:12px; width:calc(100vw - 24px); }
+    }
+
     .ie-importer{
       position:fixed; right:16px; bottom:72px; width:min(420px, calc(100vw - 32px));
       max-height:min(70vh, 720px); overflow:auto; z-index:99999;
@@ -41,19 +124,58 @@
   <script src="https://unpkg.com/decap-cms@^3/dist/decap-cms.js"></script>
   <script>
   (function () {
-    // Helper para crear un nuevo registro importando datos de una especie existente.
-    var SPECIES_URL = '../data.json';
+    // Helpers del administrador: buscador rápido en paneles y creación de nuevos registros.
+    var LIVE_DATA_URL = 'https://insecterik-data.dariomorarodriguez735.workers.dev/data.json';
+    var FALLBACK_DATA_URL = '../data.json';
+
+    var COLLECTIONS = [
+      { key: 'especies', label: 'Especies' },
+      { key: 'colecciones', label: 'Colecciones' },
+      { key: 'reinos', label: 'Grupo General' },
+      { key: 'grupos', label: 'Grupo Biológico' },
+      { key: 'subgrupos', label: 'Grupo de Organismos' },
+      { key: 'categorias', label: 'Grupo Específico' },
+      { key: 'subcategorias', label: 'Categoría Menor' }
+    ];
+    var COLLECTION_LABELS = {};
+    COLLECTIONS.forEach(function (c) { COLLECTION_LABELS[c.key] = c.label; });
 
     function byId(id){ return document.getElementById(id); }
     function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+    function normalizeText(str){
+      return String(str || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
     function slugify(str){
-      return String(str||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'');
+      return normalizeText(str).replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'');
+    }
+    function toArray(v){
+      if (v == null || v === '') return [];
+      return Array.isArray(v) ? v : [v];
+    }
+    function entrySlug(raw){
+      var file = raw.__file || (raw.__path ? String(raw.__path).split('/').pop() : '');
+      return file.replace(/\.md$/i, '');
     }
 
-    function normalizeSpecies(raw){
+    function normalizeEntry(raw, collectionKey){
       var title = raw.title || raw.name || '(sin nombre)';
       var sci = raw.cientifico || raw.scientificName || '';
+      var veredas = toArray(raw.vereda).filter(Boolean);
+      var autores = toArray(raw.autores).concat(toArray(raw.autor)).map(function (a) {
+        return (a && typeof a === 'object') ? (a.nombre || a.name || '') : String(a || '');
+      }).filter(Boolean);
+      var slug = entrySlug(raw);
+      var editHash = slug ? ('#/collections/' + encodeURIComponent(collectionKey) + '/entries/' + encodeURIComponent(slug)) : '';
+      var searchBlob = normalizeText([
+        title, sci, raw.registro, raw.reino, raw.grupo, raw.subgrupo,
+        raw.categoria, raw.subcategoria, raw.ubicacion, slug
+      ].concat(veredas, autores).join(' '));
+
       return {
+        collection: collectionKey,
+        collectionLabel: COLLECTION_LABELS[collectionKey] || collectionKey,
+        slug: slug,
+        editHash: editHash,
         title: title,
         cientifico: sci,
         reino: raw.reino || '',
@@ -64,18 +186,52 @@
         descripcion: raw.descripcion || raw.description || '',
         ubicacion: raw.ubicacion || raw.location || '',
         registro: raw.registro || raw.recordLabel || '',
+        veredas: veredas,
+        autores: autores,
         speciesKey: slugify(sci || title),
+        searchBlob: searchBlob,
         __path: raw.__path || raw.path || ''
       };
     }
 
-    function loadSpecies(){
-      return fetch(SPECIES_URL, { cache: 'no-store' })
-        .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    function fetchCatalogJson(url){
+      return fetch(url, { cache: 'no-store' }).then(function(r){
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function(data){
+        if (!data || !data.levels) throw new Error('Estructura inválida');
+        return data;
+      });
+    }
+
+    function loadAllData(){
+      return fetchCatalogJson(LIVE_DATA_URL)
+        .catch(function(){ return fetchCatalogJson(FALLBACK_DATA_URL); })
         .then(function(data){
-          var list = (data && data.levels && data.levels.especies) || [];
-          return list.map(normalizeSpecies).sort(function(a,b){ return a.title.localeCompare(b.title,'es'); });
+          var levels = data.levels || {};
+          var byCollection = {};
+          var all = [];
+          COLLECTIONS.forEach(function (col) {
+            var list = (levels[col.key] || []).map(function (item) {
+              return normalizeEntry(item, col.key);
+            }).sort(function (a, b) {
+              return a.title.localeCompare(b.title, 'es');
+            });
+            byCollection[col.key] = list;
+            all = all.concat(list);
+          });
+          return { byCollection: byCollection, all: all };
         });
+    }
+
+    function parseHashRoute(){
+      var hash = window.location.hash || '';
+      var listMatch = /^#\/collections\/([^/?]+)\/?(?:\?.*)?$/.exec(hash);
+      if (listMatch) {
+        return { isList: true, collection: decodeURIComponent(listMatch[1]) };
+      }
+      var anyColMatch = /^#\/collections\/([^/?]+)/.exec(hash);
+      return { isList: false, collection: anyColMatch ? decodeURIComponent(anyColMatch[1]) : '' };
     }
 
     function buildNewUrl(sp){
@@ -96,40 +252,217 @@
       return '#/collections/especies/new?' + params.toString();
     }
 
-    function buildPanel(){
+    function buildUi(){
+      var dock = document.createElement('div');
+      dock.className = 'ie-admin-dock';
+
+      var searchToggle = document.createElement('button');
+      searchToggle.className = 'ie-importer-toggle search-btn';
+      searchToggle.type = 'button';
+      searchToggle.textContent = '🔍 Buscar para editar';
+      searchToggle.title = 'Buscar rápido en los paneles del admin (Ctrl + K)';
+
       var btn = document.createElement('button');
       btn.className = 'ie-importer-toggle';
       btn.type = 'button';
       btn.textContent = '＋ Nuevo registro de especie';
       btn.title = 'Importar datos de una especie ya registrada';
 
+      dock.appendChild(searchToggle);
+      dock.appendChild(btn);
+
+      var searchBar = document.createElement('div');
+      searchBar.className = 'ie-panel-search';
+      searchBar.id = 'iePanelSearch';
+      searchBar.innerHTML =
+        '<div class="ie-ps-head">' +
+          '<div class="ie-ps-input-wrap">' +
+            '<input id="iePanelSearchInput" class="ie-ps-input" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar especie, científico, vereda o archivo…">' +
+            '<button id="iePanelSearchClear" class="ie-ps-clear" type="button" aria-label="Limpiar búsqueda">&times;</button>' +
+          '</div>' +
+          '<select id="iePanelSearchScope" class="ie-ps-scope" aria-label="Panel a buscar">' +
+            '<option value="all">Todos los paneles</option>' +
+            COLLECTIONS.map(function (c) {
+              return '<option value="' + esc(c.key) + '">' + esc(c.label) + '</option>';
+            }).join('') +
+          '</select>' +
+        '</div>' +
+        '<div class="ie-ps-meta">' +
+          '<span id="iePanelSearchStatus">Cargando catálogo…</span>' +
+          '<button type="button" class="ie-ps-refresh" id="iePanelSearchRefresh" title="Volver a consultar los registros más recientes">↻ Actualizar</button>' +
+        '</div>' +
+        '<div id="iePanelSearchResults" class="ie-ps-results"></div>';
+
       var panel = document.createElement('div');
       panel.className = 'ie-importer';
       panel.innerHTML =
         '<h3>Nuevo registro de una especie existente</h3>' +
-        '<p>Elige una especie ya registrada para precargar su nombre y taxonomía en un nuevo registro. Luego solo cambias foto, fecha, lugar, autor y el nombre del registro.</p>' +
-        '<input id="ieImporterSearch" type="search" placeholder="Buscar especie por nombre o científico...">' +
+        '<p>Elige una especie ya registrada para precargar su nombre y taxonomía en un nuevo registro, o ábrela para editarla.</p>' +
+        '<input id="ieImporterSearch" type="search" placeholder="Buscar especie por nombre, científico o registro...">' +
         '<select id="ieImporterSelect" size="8"></select>' +
         '<div class="actions">' +
           '<button type="button" class="action" id="ieImporterOpen">Abrir formulario precargado</button>' +
+          '<button type="button" class="action secondary" id="ieImporterEdit">Editar seleccionada</button>' +
           '<button type="button" class="action secondary" id="ieImporterCopy">Copiar datos base</button>' +
         '</div>' +
         '<div class="status" id="ieImporterStatus">Cargando especies...</div>' +
         '<div class="small">Tip: para que los registros se agrupen en la web, mantén el mismo <code>Nombre científico</code>. Usa <code>Nombre del registro</code> para diferenciar el avistamiento.</div>';
 
-      document.body.appendChild(btn);
+      document.body.appendChild(searchBar);
+      document.body.appendChild(dock);
       document.body.appendChild(panel);
 
-      var all = [];
-      function render(filter){
-        var q = String(filter||'').trim().toLowerCase();
-        var items = all.filter(function(sp){
+      var catalog = { byCollection: {}, all: [] };
+      var manualOpen = false;
+
+      // Lee también las entradas renderizadas en el DOM de Decap CMS para encontrar
+      // elementos recién creados aunque la caché aún no se actualice.
+      function collectDomEntries(collectionKey){
+        var out = [];
+        var prefix = '#/collections/' + collectionKey + '/entries/';
+        document.querySelectorAll('a[href*="' + prefix + '"]').forEach(function (a) {
+          var href = a.getAttribute('href') || '';
+          var idx = href.indexOf(prefix);
+          if (idx === -1) return;
+          var slug = decodeURIComponent(href.slice(idx + prefix.length).split('?')[0]);
+          var text = (a.textContent || '').replace(/\s+/g, ' ').trim();
+          out.push({
+            collection: collectionKey,
+            collectionLabel: COLLECTION_LABELS[collectionKey] || collectionKey,
+            slug: slug,
+            editHash: href.slice(idx),
+            title: text || slug,
+            cientifico: '',
+            registro: '',
+            veredas: [],
+            autores: [],
+            searchBlob: normalizeText(text + ' ' + slug)
+          });
+        });
+        return out;
+      }
+
+      // Filtra visualmente las tarjetas renderizadas por Decap CMS sin alterar el árbol React.
+      function filterDecapDom(query, route){
+        var links = document.querySelectorAll('a[href*="/entries/"]');
+        var q = normalizeText(query);
+        links.forEach(function (a) {
+          var card = a.closest('li') || a;
+          if (!q || !route.isList) {
+            if (card.dataset.ieHidden === '1') {
+              card.style.display = '';
+              delete card.dataset.ieHidden;
+            }
+            return;
+          }
+          var href = a.getAttribute('href') || '';
+          var matchSlug = /\/entries\/([^/?]+)/.exec(href);
+          var slug = matchSlug ? decodeURIComponent(matchSlug[1]) : '';
+          var list = catalog.byCollection[route.collection] || [];
+          var matchedItem = list.find(function (item) { return item.slug === slug; });
+          var hayMatch = normalizeText(a.textContent + ' ' + slug).indexOf(q) !== -1 ||
+            (matchedItem && matchedItem.searchBlob.indexOf(q) !== -1);
+          if (hayMatch) {
+            if (card.dataset.ieHidden === '1') {
+              card.style.display = '';
+              delete card.dataset.ieHidden;
+            }
+          } else {
+            card.dataset.ieHidden = '1';
+            card.style.display = 'none';
+          }
+        });
+      }
+
+      function renderSearch(){
+        var input = byId('iePanelSearchInput');
+        var scopeEl = byId('iePanelSearchScope');
+        var clearBtn = byId('iePanelSearchClear');
+        var statusEl = byId('iePanelSearchStatus');
+        var resultsEl = byId('iePanelSearchResults');
+        var route = parseHashRoute();
+
+        var rawQ = input.value || '';
+        var q = normalizeText(rawQ);
+        clearBtn.classList.toggle('show', !!rawQ.trim());
+
+        var scope = scopeEl.value || 'all';
+        var baseList = scope === 'all' ? catalog.all : (catalog.byCollection[scope] || []).slice();
+
+        // Añade elementos del DOM actual que no estén todavía en el JSON remoto.
+        if (route.isList && (scope === 'all' || scope === route.collection)) {
+          var known = {};
+          baseList.forEach(function (item) { known[item.collection + ':' + item.slug] = true; });
+          collectDomEntries(route.collection).forEach(function (domItem) {
+            if (!known[domItem.collection + ':' + domItem.slug]) {
+              baseList.unshift(domItem);
+            }
+          });
+        }
+
+        filterDecapDom(rawQ, route);
+
+        if (!q) {
+          resultsEl.innerHTML = '';
+          statusEl.textContent = baseList.length
+            ? (baseList.length + ' elemento(s) disponibles' + (scope === 'all' ? ' en el admin.' : ' en ' + (COLLECTION_LABELS[scope] || scope) + '.'))
+            : 'Escribe para buscar por nombre, científico, vereda o archivo.';
+          return;
+        }
+
+        var matches = baseList.filter(function (item) {
+          return item.searchBlob.indexOf(q) !== -1;
+        }).slice(0, 25);
+
+        statusEl.textContent = matches.length
+          ? (matches.length === 25 ? 'Mostrando los primeros 25 resultados.' : matches.length + ' coincidencia(s).')
+          : 'Sin coincidencias para "' + rawQ.trim() + '".';
+
+        if (!matches.length) {
+          resultsEl.innerHTML = '<div class="ie-ps-empty">No se encontraron elementos con ese texto.</div>';
+          return;
+        }
+
+        resultsEl.innerHTML = matches.map(function (item) {
+          var subParts = [];
+          if (item.cientifico) subParts.push('<em>' + esc(item.cientifico) + '</em>');
+          if (item.registro) subParts.push(esc(item.registro));
+          if (item.veredas && item.veredas.length) subParts.push('📍 ' + esc(item.veredas.join(', ')));
+          if (scope === 'all') subParts.push(esc(item.collectionLabel));
+          else if (!subParts.length && item.slug) subParts.push(esc(item.slug));
+
+          return '<a class="ie-ps-item" href="' + esc(item.editHash) + '">' +
+            '<div class="ie-ps-item-main">' +
+              '<div class="ie-ps-item-title">' + esc(item.title) + '</div>' +
+              (subParts.length ? '<div class="ie-ps-item-sub">' + subParts.join(' · ') + '</div>' : '') +
+            '</div>' +
+            '<span class="ie-ps-item-action">Editar →</span>' +
+          '</a>';
+        }).join('');
+      }
+
+      function syncSearchVisibility(){
+        var route = parseHashRoute();
+        var scopeEl = byId('iePanelSearchScope');
+        if (route.isList && COLLECTION_LABELS[route.collection]) {
+          scopeEl.value = route.collection;
+          searchBar.classList.add('is-visible');
+        } else {
+          if (!manualOpen) searchBar.classList.remove('is-visible');
+          filterDecapDom('', { isList: false, collection: '' });
+        }
+        renderSearch();
+      }
+
+      function renderImporter(filter){
+        var q = normalizeText(filter || '');
+        var items = (catalog.byCollection.especies || []).filter(function(sp){
           if(!q) return true;
-          return (sp.title + ' ' + sp.cientifico).toLowerCase().indexOf(q) !== -1;
+          return sp.searchBlob.indexOf(q) !== -1;
         }).slice(0, 300);
         var sel = byId('ieImporterSelect');
         sel.innerHTML = items.map(function(sp, i){
-          var label = sp.title + (sp.cientifico ? ' (' + sp.cientifico + ')' : '');
+          var label = sp.title + (sp.cientifico ? ' (' + sp.cientifico + ')' : '') + (sp.registro ? ' · ' + sp.registro : '');
           return '<option value="' + esc(sp.__path || sp.title + '::' + i) + '" data-index="' + i + '">' + esc(label) + '</option>';
         }).join('');
         sel._items = items;
@@ -143,8 +476,71 @@
         return idx >= 0 ? items[idx] : null;
       }
 
+      function refreshData(showFeedback){
+        if (showFeedback) byId('iePanelSearchStatus').textContent = 'Actualizando lista…';
+        loadAllData().then(function(data){
+          catalog = data;
+          renderSearch();
+          renderImporter(byId('ieImporterSearch').value);
+        }).catch(function(err){
+          console.error(err);
+          byId('iePanelSearchStatus').textContent = 'No se pudo cargar el catálogo.';
+          byId('ieImporterStatus').textContent = 'No se pudo cargar el catálogo. Puedes abrir “Especies” y editar manualmente, o recargar.';
+        });
+      }
+
+      searchToggle.addEventListener('click', function(){
+        var visible = searchBar.classList.toggle('is-visible');
+        manualOpen = visible;
+        if (visible) {
+          byId('iePanelSearchInput').focus();
+          renderSearch();
+        }
+      });
+
+      byId('iePanelSearchInput').addEventListener('input', renderSearch);
+      byId('iePanelSearchScope').addEventListener('change', renderSearch);
+      byId('iePanelSearchClear').addEventListener('click', function(){
+        byId('iePanelSearchInput').value = '';
+        renderSearch();
+        byId('iePanelSearchInput').focus();
+      });
+      byId('iePanelSearchRefresh').addEventListener('click', function(){ refreshData(true); });
+      byId('iePanelSearchResults').addEventListener('click', function(e){
+        var item = e.target.closest('.ie-ps-item');
+        if (!item) return;
+        manualOpen = false;
+        byId('iePanelSearchInput').value = '';
+        renderSearch();
+      });
+
+      window.addEventListener('hashchange', function(){
+        manualOpen = false;
+        byId('iePanelSearchInput').value = '';
+        syncSearchVisibility();
+      });
+
+      // Observa cambios en la lista de Decap CMS (carga tardía o cambio de filtro)
+      var domTimer = null;
+      new MutationObserver(function(){
+        if (!parseHashRoute().isList || !byId('iePanelSearchInput').value) return;
+        clearTimeout(domTimer);
+        domTimer = setTimeout(renderSearch, 80);
+      }).observe(document.body, { childList: true, subtree: true });
+
+      document.addEventListener('keydown', function(e){
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+          e.preventDefault();
+          manualOpen = true;
+          searchBar.classList.add('is-visible');
+          byId('iePanelSearchInput').focus();
+          byId('iePanelSearchInput').select();
+          renderSearch();
+        }
+      });
+
       btn.addEventListener('click', function(){ panel.classList.toggle('open'); });
-      byId('ieImporterSearch').addEventListener('input', function(e){ render(e.target.value); });
+      byId('ieImporterSearch').addEventListener('input', function(e){ renderImporter(e.target.value); });
 
       byId('ieImporterOpen').addEventListener('click', function(){
         var sp = selected();
@@ -153,6 +549,13 @@
         // Navega dentro de Decap al formulario nuevo con campos precargados.
         window.location.hash = url;
         byId('ieImporterStatus').textContent = 'Formulario abierto con datos base de “' + sp.title + '”. Completa fecha/fotos/lugar/autor y guarda.';
+        panel.classList.remove('open');
+      });
+
+      byId('ieImporterEdit').addEventListener('click', function(){
+        var sp = selected();
+        if(!sp || !sp.editHash){ byId('ieImporterStatus').textContent = 'Selecciona una especie válida primero.'; return; }
+        window.location.hash = sp.editHash;
         panel.classList.remove('open');
       });
 
@@ -182,17 +585,12 @@
         }
       });
 
-      loadSpecies().then(function(list){
-        all = list;
-        render('');
-      }).catch(function(err){
-        console.error(err);
-        byId('ieImporterStatus').textContent = 'No se pudo cargar data.json. Puedes abrir “Especies” y duplicar manualmente, o recargar.';
-      });
+      syncSearchVisibility();
+      refreshData(false);
     }
 
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildPanel);
-    else buildPanel();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildUi);
+    else buildUi();
   })();
   </script>
 </body>

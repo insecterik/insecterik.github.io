@@ -706,22 +706,21 @@
     // ── POR COLECCIÓN ──
     if (colecciones.length) {
       var colLabels = colecciones.map(function (c) { return c.title || 'Sin título'; });
+      var colSpeciesKeys = {};
       var colData = colecciones.map(function (c) {
-        var names = Array.isArray(c.especies) ? c.especies : (c.especies ? [c.especies] : []);
-        var unique = {};
-        names.forEach(function (name) { unique[IE.slugify(name)] = true; });
-        return Object.keys(unique).length;
+        var expanded = IE.expandCollectionRecords(c.especies, allRecords);
+        var keys = {};
+        expanded.forEach(function (sp) {
+          var k = IE.speciesKeyOf(sp);
+          if (k) keys[k] = true;
+        });
+        colSpeciesKeys[c.title || 'Sin título'] = Object.keys(keys);
+        return colSpeciesKeys[c.title || 'Sin título'].length;
       });
       makeToggleChart('chartColecciones', colLabels, colData, 'doughnut', 'Especies');
-      var colSpeciesNames = {};
-      colecciones.forEach(function (c) {
-        var names = Array.isArray(c.especies) ? c.especies : (c.especies ? [c.especies] : []);
-        var unique = {};
-        names.forEach(function (name) { unique[IE.slugify(name)] = true; });
-        colSpeciesNames[c.title || 'Sin título'] = Object.keys(unique);
-      });
       chartMatchers.chartColecciones = function (sp, label) {
-        return (colSpeciesNames[label] || []).indexOf(IE.slugify(sp.title)) !== -1;
+        var key = IE.speciesKeyOf(sp);
+        return (colSpeciesKeys[label] || []).indexOf(key) !== -1;
       };
     } else {
       var colCanvas = document.getElementById('chartColecciones');

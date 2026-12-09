@@ -388,6 +388,9 @@
       });
 
       var species = rawEspecies.map(function (sp) {
+        if (window.IE && typeof IE.normalizeSpecies === 'function') {
+          return IE.normalizeSpecies(sp, sp.__path || sp.path || '');
+        }
         var imagenes = Array.isArray(sp.imagenes) ? sp.imagenes
                      : (sp.imagenes ? [sp.imagenes] : []);
         var name = sp.title || '(sin nombre)';
@@ -397,10 +400,9 @@
           name: name,
           scientificName: scientificName,
           description: sp.descripcion || '',
+          date: sp.fecha || '',
           photos: imagenes,
-          speciesKey: (window.IE && IE.speciesKeyOf)
-            ? IE.speciesKeyOf({ name: name, scientificName: scientificName })
-            : slugify(scientificName || name)
+          speciesKey: slugify(scientificName || name)
         };
       });
 
@@ -411,23 +413,19 @@
         return;
       }
 
-      // Relacionar cada nombre guardado en la colección con la especie real
-      // (por nombre normalizado) y dejar una sola fila por especie.
-      var vistos = {};
-      var matchedSpecies = collection.especiesNames
-        .map(function (name) {
-          var slug = slugify(name);
-          return species.find(function (sp) {
-            return slugify(sp.name) === slug || slugify(sp.scientificName) === slug;
-          });
-        })
-        .filter(function (sp) {
-          if (!sp) return false;
-          var key = sp.speciesKey || sp.id;
-          if (vistos[key]) return false;
-          vistos[key] = true;
-          return true;
-        });
+      // Relacionar cada nombre guardado en la colección con todos los registros
+      // de la misma especie, sin duplicar registros.
+      var matchedSpecies = (window.IE && typeof IE.expandCollectionRecords === 'function')
+        ? IE.expandCollectionRecords(collection.especiesNames, species)
+        : collection.especiesNames.reduce(function (acc, name) {
+            var slug = slugify(name);
+            species.forEach(function (sp) {
+              if ((slugify(sp.name) === slug || slugify(sp.scientificName) === slug) && acc.indexOf(sp) === -1) {
+                acc.push(sp);
+              }
+            });
+            return acc;
+          }, []);
 
       renderCollection(collection, matchedSpecies);
     })
@@ -449,6 +447,11 @@
     }
 
     var rowsEl = document.getElementById('speciesRows');
+
+    if (window.IE && typeof IE.collectionRowsHtml === 'function') {
+      rowsEl.innerHTML = IE.collectionRowsHtml(species);
+      return;
+    }
 
     if (!species.length) {
       rowsEl.innerHTML = '<div class="empty-state">Esta colección todavía no tiene especies asignadas.</div>';

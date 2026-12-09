@@ -1372,3 +1372,13 @@ html[data-theme="dark"] .ie-game-page { background: #0c1714; }
 
 /* Abreviaturas taxonómicas ("sp", "spp", "ssp") nunca en cursiva */
 .sp-normal { font-style: normal !important; }
+
+/* Metadatos breves de registro en filas de colección */
+.species-row .record-meta {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--gris-texto, #5a6b66);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}

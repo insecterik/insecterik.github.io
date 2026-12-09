@@ -889,6 +889,123 @@
     return 'registros.html?sp=' + encodeURIComponent(key);
   }
 
+  /* Expande los nombres/especies elegidos en una colección para incluir todos
+     los registros que pertenezcan a las mismas especies, sin duplicados. */
+  function expandCollectionRecords(especiesNames, allRecords) {
+    var names = toArray(especiesNames).map(cleanValue).filter(Boolean);
+    var records = Array.isArray(allRecords) ? allRecords : [];
+    if (!names.length || !records.length) return [];
+
+    var targetSlugs = [];
+    var targetSlugMap = {};
+    names.forEach(function (name) {
+      var s = slugify(name);
+      if (s && !targetSlugMap[s]) {
+        targetSlugMap[s] = true;
+        targetSlugs.push(s);
+      }
+    });
+
+    function recordNameSlug(sp) {
+      return slugify((sp && (sp.name || sp.title)) || '');
+    }
+    function recordSciSlug(sp) {
+      return slugify((sp && (sp.scientificName || sp.cientifico)) || '');
+    }
+    function recordIdSlug(sp) {
+      return slugify((sp && sp.id) || '');
+    }
+    function recordMatchesSlug(sp, s) {
+      return recordNameSlug(sp) === s || recordSciSlug(sp) === s || recordIdSlug(sp) === s;
+    }
+
+    var seenRecordKeys = {};
+    var result = [];
+
+    function addRecord(sp) {
+      var recKey = (sp && (sp.id || sp.__path || sp.path)) || (recordNameSlug(sp) + ':' + recordSciSlug(sp));
+      if (seenRecordKeys[recKey]) return;
+      seenRecordKeys[recKey] = true;
+      result.push(sp);
+    }
+
+    targetSlugs.forEach(function (slug) {
+      var direct = records.filter(function (sp) { return recordMatchesSlug(sp, slug); });
+      if (!direct.length) return;
+
+      var speciesKeys = {};
+      var matchedNameSlugs = {};
+      matchedNameSlugs[slug] = true;
+
+      direct.forEach(function (sp) {
+        var sk = speciesKeyOf(sp);
+        if (sk) speciesKeys[sk] = true;
+        var ns = recordNameSlug(sp);
+        if (ns) matchedNameSlugs[ns] = true;
+      });
+
+      var groupRecords = records.filter(function (sp) {
+        var sk = speciesKeyOf(sp);
+        return (sk && speciesKeys[sk]) ||
+          matchedNameSlugs[recordNameSlug(sp)] ||
+          matchedNameSlugs[recordSciSlug(sp)];
+      });
+
+      groupRecords.sort(function (a, b) {
+        return recordDateValue(b) - recordDateValue(a);
+      });
+
+      groupRecords.forEach(addRecord);
+    });
+
+    return result;
+  }
+
+  function formatCollectionDate(raw) {
+    if (!raw) return '';
+    var d = new Date(raw);
+    if (isNaN(d.getTime())) return String(raw);
+    try {
+      return d.toLocaleDateString('es-CO', { year: 'numeric', month: 'short', day: 'numeric' });
+    } catch (e) {
+      return String(raw);
+    }
+  }
+
+  function collectionRowsHtml(species) {
+    if (!species || !species.length) {
+      return '<div class="empty-state">Esta colección todavía no tiene especies asignadas.</div>';
+    }
+    return species.map(function (sp) {
+      var titleText = capitalize(sp.name || sp.title || '(sin nombre)');
+      var sci = sp.scientificName || sp.cientifico || '';
+      var photos = sp.photos || namesFrom(sp.imagenes);
+      var mainPhoto = photos && photos.length ? photos[0] : null;
+      var id = sp.id || (slugify(sp.name || sp.title) + '-' + slugify(sp.__path || sp.path || ''));
+      var dateStr = formatCollectionDate(sp.date || sp.fecha);
+      var veredas = Array.isArray(sp.vereda) ? sp.vereda.filter(Boolean) : namesFrom(sp.vereda);
+      var autores = Array.isArray(sp.autores) ? sp.autores.filter(Boolean)
+        : (namesFrom(sp.autores).length ? namesFrom(sp.autores) : namesFrom(sp.autor));
+      var metaParts = [];
+      if (sp.recordLabel || sp.registro) metaParts.push(escapeHtml(sp.recordLabel || sp.registro));
+      if (dateStr) metaParts.push('📅 ' + escapeHtml(dateStr));
+      if (veredas.length) metaParts.push('📍 ' + escapeHtml(veredas.join(', ')));
+      if (autores.length) metaParts.push('📷 ' + escapeHtml(autores.join(', ')));
+
+      return '<div class="species-row">' +
+        '<div class="row-text">' +
+          '<h2>' + escapeHtml(titleText) + '</h2>' +
+          (sci ? '<p class="scientific">' + escapeHtml(sci) + '</p>' : '') +
+          (metaParts.length ? '<div class="record-meta">' + metaParts.map(function (m) { return '<span>' + m + '</span>'; }).join('') + '</div>' : '') +
+          '<a class="discover-link" href="especie.html?id=' + encodeURIComponent(id) + '">Descubrir más &rsaquo;</a>' +
+        '</div>' +
+        (mainPhoto
+          ? '<div class="photo"><img src="' + escapeHtml(mainPhoto) + '" alt="' + escapeHtml(titleText) + '" loading="lazy"></div>'
+          : '<div class="photo placeholder">🌿</div>') +
+      '</div>';
+    }).join('');
+  }
+
   /* ── Formato de abreviaturas taxonómicas ("sp", "spp", "ssp") sin cursiva ── */
   var TAXON_ABBR_HAS = /\b(?:ssp|spp?)\b/i;
   var TAXON_ABBR_SPLIT = /(\b(?:ssp|spp?)\b\.?)/i;
@@ -998,6 +1115,8 @@
     speciesKeyOf: speciesKeyOf,
     getSpeciesRecords: getSpeciesRecords,
     recordsUrl: recordsUrl,
+    expandCollectionRecords: expandCollectionRecords,
+    collectionRowsHtml: collectionRowsHtml,
     loadData: loadData,
     loadSpecies: loadSpecies,
     clearDataCache: function () {

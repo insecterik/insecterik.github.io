@@ -1299,7 +1299,6 @@
         <label class="ie-check"><input type="checkbox" id="filterFav"> ♥ Favoritas</label>
         <label class="ie-check"><input type="checkbox" id="filterSeen"> ✓ Vistas</label>
         <div class="ie-toolbar-actions">
-          <button class="ie-btn" type="button" id="randomSpeciesBtn">🎲 Especie al azar</button>
           <button class="ie-btn" type="button" id="openNotebookBtn">📒 Mi libreta</button>
           <button class="ie-btn ie-btn-ghost" type="button" id="clearFiltersBtn">Limpiar</button>
         </div>
@@ -1666,11 +1665,6 @@
         if (id === 'filterSeen') filters.onlySeen = input.checked;
         applyFilters();
       });
-    });
-
-    var randomBtn = document.getElementById('randomSpeciesBtn');
-    if (randomBtn) randomBtn.addEventListener('click', function () {
-      if (window.IE) IE.openRandomSpecies();
     });
 
     var notebookBtn = document.getElementById('openNotebookBtn');

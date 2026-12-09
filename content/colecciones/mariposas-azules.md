@@ -1,6 +1,6 @@
 ---
 title: Mariposas azules
-imagen: /images/uploads/whatsapp-image-2026-12-05-at-3.53.15-pm-2-.jpeg
+imagen: /images/uploads/mariposa-azulff.png
 especies:
   - Mariposa azul metalizada
   - Mariposa azul de alas largas

@@ -313,6 +313,8 @@
       document.body.appendChild(panel);
 
       var catalog = { byCollection: {}, all: [] };
+      var catalogVersion = 0;
+      var lastResultsKey = '';
       var manualOpen = false;
 
       // Lee también las entradas renderizadas en el DOM de Decap CMS para encontrar
@@ -320,7 +322,9 @@
       function collectDomEntries(collectionKey){
         var out = [];
         var prefix = '#/collections/' + collectionKey + '/entries/';
-        document.querySelectorAll('a[href*="' + prefix + '"]').forEach(function (a) {
+        var root = byId('nc-root') || document.body;
+        root.querySelectorAll('a[href*="' + prefix + '"]').forEach(function (a) {
+          if (searchBar.contains(a) || panel.contains(a)) return;
           var href = a.getAttribute('href') || '';
           var idx = href.indexOf(prefix);
           if (idx === -1) return;
@@ -344,9 +348,11 @@
 
       // Filtra visualmente las tarjetas renderizadas por Decap CMS sin alterar el árbol React.
       function filterDecapDom(query, route){
-        var links = document.querySelectorAll('a[href*="/entries/"]');
+        var root = byId('nc-root') || document.body;
+        var links = root.querySelectorAll('a[href*="/entries/"]');
         var q = normalizeText(query);
         links.forEach(function (a) {
+          if (searchBar.contains(a) || panel.contains(a)) return;
           var card = a.closest('li') || a;
           if (!q || !route.isList) {
             if (card.dataset.ieHidden === '1') {
@@ -374,7 +380,7 @@
         });
       }
 
-      function renderSearch(){
+      function renderSearch(forceResults){
         var input = byId('iePanelSearchInput');
         var scopeEl = byId('iePanelSearchScope');
         var clearBtn = byId('iePanelSearchClear');
@@ -403,7 +409,10 @@
         filterDecapDom(rawQ, route);
 
         if (!q) {
-          resultsEl.innerHTML = '';
+          if (lastResultsKey !== '__empty__') {
+            resultsEl.innerHTML = '';
+            lastResultsKey = '__empty__';
+          }
           statusEl.textContent = baseList.length
             ? (baseList.length + ' elemento(s) disponibles' + (scope === 'all' ? ' en el admin.' : ' en ' + (COLLECTION_LABELS[scope] || scope) + '.'))
             : 'Escribe para buscar por nombre, científico, vereda o archivo.';
@@ -418,6 +427,10 @@
           ? (matches.length === 25 ? 'Mostrando los primeros 25 resultados.' : matches.length + ' coincidencia(s).')
           : 'Sin coincidencias para "' + rawQ.trim() + '".';
 
+        var renderKey = q + '|' + scope + '|' + catalogVersion + '|' + matches.map(function (m) { return m.editHash; }).join(',');
+        if (!forceResults && renderKey === lastResultsKey) return;
+        lastResultsKey = renderKey;
+
         if (!matches.length) {
           resultsEl.innerHTML = '<div class="ie-ps-empty">No se encontraron elementos con ese texto.</div>';
           return;
@@ -431,7 +444,7 @@
           if (scope === 'all') subParts.push(esc(item.collectionLabel));
           else if (!subParts.length && item.slug) subParts.push(esc(item.slug));
 
-          return '<a class="ie-ps-item" href="' + esc(item.editHash) + '">' +
+          return '<a class="ie-ps-item" href="' + esc(item.editHash) + '" data-edit-hash="' + esc(item.editHash) + '">' +
             '<div class="ie-ps-item-main">' +
               '<div class="ie-ps-item-title">' + esc(item.title) + '</div>' +
               (subParts.length ? '<div class="ie-ps-item-sub">' + subParts.join(' · ') + '</div>' : '') +
@@ -480,7 +493,8 @@
         if (showFeedback) byId('iePanelSearchStatus').textContent = 'Actualizando lista…';
         loadAllData().then(function(data){
           catalog = data;
-          renderSearch();
+          catalogVersion++;
+          renderSearch(true);
           renderImporter(byId('ieImporterSearch').value);
         }).catch(function(err){
           console.error(err);
@@ -494,24 +508,43 @@
         manualOpen = visible;
         if (visible) {
           byId('iePanelSearchInput').focus();
-          renderSearch();
+          renderSearch(false);
         }
       });
 
-      byId('iePanelSearchInput').addEventListener('input', renderSearch);
-      byId('iePanelSearchScope').addEventListener('change', renderSearch);
+      byId('iePanelSearchInput').addEventListener('input', function(){ renderSearch(false); });
+      byId('iePanelSearchInput').addEventListener('keydown', function(e){
+        if (e.key === 'Enter') {
+          var first = byId('iePanelSearchResults').querySelector('.ie-ps-item');
+          if (first) {
+            e.preventDefault();
+            first.click();
+          }
+        } else if (e.key === 'Escape') {
+          byId('iePanelSearchInput').value = '';
+          manualOpen = false;
+          renderSearch(false);
+          if (!parseHashRoute().isList) searchBar.classList.remove('is-visible');
+        }
+      });
+      byId('iePanelSearchScope').addEventListener('change', function(){ renderSearch(false); });
       byId('iePanelSearchClear').addEventListener('click', function(){
         byId('iePanelSearchInput').value = '';
-        renderSearch();
+        renderSearch(false);
         byId('iePanelSearchInput').focus();
       });
       byId('iePanelSearchRefresh').addEventListener('click', function(){ refreshData(true); });
       byId('iePanelSearchResults').addEventListener('click', function(e){
         var item = e.target.closest('.ie-ps-item');
         if (!item) return;
+        e.preventDefault();
+        var targetHash = item.getAttribute('data-edit-hash') || item.getAttribute('href') || '';
         manualOpen = false;
         byId('iePanelSearchInput').value = '';
-        renderSearch();
+        renderSearch(false);
+        if (targetHash) {
+          window.location.hash = targetHash;
+        }
       });
 
       window.addEventListener('hashchange', function(){
@@ -520,13 +553,23 @@
         syncSearchVisibility();
       });
 
-      // Observa cambios en la lista de Decap CMS (carga tardía o cambio de filtro)
+      // Observa solo la raíz de Decap CMS para filtrar tarjetas que carguen tarde,
+      // sin re-renderizar los resultados del buscador en cada mutación.
       var domTimer = null;
-      new MutationObserver(function(){
-        if (!parseHashRoute().isList || !byId('iePanelSearchInput').value) return;
+      var cmsRoot = byId('nc-root') || document.body;
+      new MutationObserver(function(mutations){
+        var route = parseHashRoute();
+        var q = byId('iePanelSearchInput').value;
+        if (!route.isList || !q) return;
+        var hasExternal = mutations.some(function (m) {
+          return !searchBar.contains(m.target) && !panel.contains(m.target) && !dock.contains(m.target);
+        });
+        if (!hasExternal) return;
         clearTimeout(domTimer);
-        domTimer = setTimeout(renderSearch, 80);
-      }).observe(document.body, { childList: true, subtree: true });
+        domTimer = setTimeout(function () {
+          filterDecapDom(byId('iePanelSearchInput').value, parseHashRoute());
+        }, 120);
+      }).observe(cmsRoot, { childList: true, subtree: true });
 
       document.addEventListener('keydown', function(e){
         if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {

@@ -342,7 +342,7 @@
         (path ? '<div class="ie-palette-tag" style="display:inline-block;margin-bottom:8px">' + IE.escapeHtml(path) + '</div>' : '') +
         '<h2>' + IE.escapeHtml(sp.name) + '</h2>' +
         (sp.scientificName ? '<p class="sci">' + IE.escapeHtml(sp.scientificName) + '</p>' : '') +
-        '<p>' + IE.escapeHtml(sp.description || 'Una especie registrada en el catálogo de biodiversidad de Tibirita.') + '</p>' +
+        '<p>' + IE.escapeHtml(sp.description ? IE.truncateText(sp.description, 220) : 'Una especie registrada en el catálogo de biodiversidad de Tibirita.') + '</p>' +
         '<div class="ie-random-actions">' +
           '<a class="ie-btn ie-btn-primary" href="' + IE.speciesUrl(sp.id) + '">Ver ficha completa →</a>' +
           '<button class="ie-btn" type="button" data-random-again>🎲 Otra especie</button>' +

@@ -170,9 +170,9 @@
   }
 
   /* Recorta un texto largo y añade "..." para indicar que continúa.
-     Intenta no cortar una palabra a la mitad. */
+     Colapsa saltos de línea y espacios múltiples para mantener compactas las cards. */
   function truncateText(text, maxLength) {
-    var clean = (text == null ? '' : String(text)).trim();
+    var clean = (text == null ? '' : String(text)).replace(/\s+/g, ' ').trim();
     var limit = maxLength || 85;
     if (clean.length <= limit) return clean;
     var cut = clean.slice(0, limit);
@@ -190,11 +190,43 @@
       .replace(/'/g, '&#39;');
   }
 
+  function unescapeDoubleQuoted(str) {
+    return str.replace(/\\([\\/"'nrtbf]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4})/g, function (_, esc) {
+      if (esc === 'n') return '\n';
+      if (esc === 'r') return '\r';
+      if (esc === 't') return '\t';
+      if (esc === 'b') return '\b';
+      if (esc === 'f') return '\f';
+      if (esc.charAt(0) === 'x' || esc.charAt(0) === 'u') {
+        return String.fromCharCode(parseInt(esc.slice(1), 16));
+      }
+      return esc;
+    });
+  }
+
+  function hasClosingQuote(str, quote) {
+    if (!str || str.charAt(str.length - 1) !== quote) return false;
+    if (quote === "'") {
+      var quotes = 0;
+      for (var k = str.length - 1; k >= 0 && str.charAt(k) === "'"; k--) quotes++;
+      return quotes % 2 === 1;
+    }
+    var backslashes = 0;
+    for (var j = str.length - 2; j >= 0 && str.charAt(j) === '\\'; j--) backslashes++;
+    return backslashes % 2 === 0;
+  }
+
   function cleanValue(value) {
     value = (value == null ? '' : String(value)).trim();
-    if ((value.charAt(0) === '"' && value.charAt(value.length - 1) === '"') ||
-        (value.charAt(0) === "'" && value.charAt(value.length - 1) === "'")) {
-      value = value.slice(1, -1);
+    if (value.length >= 2) {
+      var first = value.charAt(0);
+      var last = value.charAt(value.length - 1);
+      if (first === '"' && last === '"') {
+        return unescapeDoubleQuoted(value.slice(1, -1));
+      }
+      if (first === "'" && last === "'") {
+        return value.slice(1, -1).replace(/''/g, "'");
+      }
     }
     return value;
   }
@@ -212,6 +244,8 @@
     var container = null; // 'array' | 'object' | 'unknown' | 'block' | 'scalar'
     var pendingObject = null;
     var blockStyle = null;  // '>' texto plegado | '|' texto literal
+    var blockChomp = null;  // '' | '-' | '+'
+    var blockLines = [];
     var scalarQuote = null; // comilla de un escalar que sigue en otras líneas
 
     function flushObjectItem() {
@@ -222,47 +256,90 @@
       pendingObject = null;
     }
 
+    function finishBlock() {
+      if (container !== 'block' || !currentKey) return;
+      if (blockChomp !== '+') {
+        while (blockLines.length && blockLines[blockLines.length - 1] === '') {
+          blockLines.pop();
+        }
+      }
+      if (blockStyle === '|') {
+        data[currentKey] = blockLines.join('\n');
+      } else {
+        var out = '';
+        var blanks = 0;
+        for (var b = 0; b < blockLines.length; b++) {
+          if (blockLines[b] === '') {
+            blanks++;
+          } else {
+            if (out) out += blanks > 0 ? new Array(blanks + 1).join('\n') : ' ';
+            else if (blanks > 0) out += new Array(blanks + 1).join('\n');
+            out += blockLines[b];
+            blanks = 0;
+          }
+        }
+        if (blockChomp === '+' && blanks > 0) out += new Array(blanks + 1).join('\n');
+        data[currentKey] = out;
+      }
+      container = null;
+      blockStyle = null;
+      blockChomp = null;
+      blockLines = [];
+    }
+
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i];
       var indent = line.search(/\S/);
       var trimmed = line.trim();
 
-      // Contenido de un escalar de bloque (>, |): se conserva tal cual.
+      // Un bloque (>, |) termina en cuanto llega una línea no vacía en nivel raíz.
+      if (container === 'block' && indent === 0 && trimmed) {
+        finishBlock();
+      }
+
+      // Contenido de un escalar de bloque (>, |): se conserva sin interpretarlo como YAML.
       if (container === 'block' && currentKey) {
-        if (!trimmed) {
-          data[currentKey] += '\n';
-        } else {
-          data[currentKey] += (data[currentKey] ? (blockStyle === '|' ? '\n' : ' ') : '') + trimmed;
-        }
+        blockLines.push(trimmed ? trimmed : '');
         continue;
       }
 
-      if (!trimmed) continue;
+      if (!trimmed) {
+        if (container === 'scalar' && scalarQuote && currentKey) {
+          data[currentKey] += '\n';
+        }
+        continue;
+      }
       if (indent === 0 && trimmed.charAt(0) === '#') continue;
 
       if (indent === 0) {
         flushObjectItem();
         var kv = /^([A-Za-z0-9_]+):\s*(.*)$/.exec(trimmed);
-        if (!kv) continue;
+        if (!kv) {
+          container = null;
+          scalarQuote = null;
+          continue;
+        }
 
         currentKey = kv[1];
         var valueRaw = (kv[2] || '').trim();
         var firstChar = valueRaw.charAt(0);
-        var lastChar = valueRaw.charAt(valueRaw.length - 1);
         scalarQuote = null;
         blockStyle = null;
+        blockChomp = null;
+        blockLines = [];
 
         // Escalares de bloque de YAML: descripcion: >- o descripcion: |
         if (/^[>|][+-]?$/.test(valueRaw)) {
           data[currentKey] = '';
           container = 'block';
           blockStyle = valueRaw.charAt(0);
+          blockChomp = valueRaw.slice(1);
           continue;
         }
 
         // Escalar entre comillas que continúa en las líneas siguientes.
         if ((firstChar === '"' || firstChar === "'") &&
-            (valueRaw.length < 2 || lastChar !== firstChar)) {
+            (valueRaw.length < 2 || !hasClosingQuote(valueRaw, firstChar))) {
           data[currentKey] = valueRaw.slice(1);
           container = 'scalar';
           scalarQuote = firstChar;
@@ -270,7 +347,7 @@
         }
 
         if (valueRaw === '') {
-          // Se decide más abajo si es lista u objeto según la primera línea hija.
+          // Se decide más abajo si es lista, objeto o escalar según la primera línea hija.
           data[currentKey] = null;
           container = 'unknown';
         } else if (valueRaw === '[]') {
@@ -287,9 +364,16 @@
 
       // Continuación de un escalar entre comillas.
       if (container === 'scalar' && scalarQuote) {
-        data[currentKey] += (data[currentKey] ? ' ' : '') + trimmed;
-        if (trimmed.charAt(trimmed.length - 1) === scalarQuote) {
+        var prevScalar = data[currentKey];
+        var joiner = (!prevScalar || prevScalar.slice(-1) === '\n') ? '' : ' ';
+        data[currentKey] = prevScalar + joiner + trimmed;
+        if (hasClosingQuote(trimmed, scalarQuote)) {
           data[currentKey] = data[currentKey].slice(0, -1);
+          if (scalarQuote === '"') {
+            data[currentKey] = unescapeDoubleQuoted(data[currentKey]);
+          } else {
+            data[currentKey] = data[currentKey].replace(/''/g, "'");
+          }
           scalarQuote = null;
           container = null;
         }
@@ -336,8 +420,15 @@
           container = 'object';
         }
         data[currentKey][nestedKv[1]] = cleanValue(nestedKv[2]);
+        continue;
+      }
+
+      if (container === 'unknown') {
+        data[currentKey] = cleanValue(trimmed);
+        container = null;
       }
     }
+    finishBlock();
     flushObjectItem();
 
     // Normaliza null -> [] para que el resto del código no tenga que comprobarlo.
@@ -798,6 +889,92 @@
     return 'registros.html?sp=' + encodeURIComponent(key);
   }
 
+  /* ── Formato de abreviaturas taxonómicas ("sp", "spp", "ssp") sin cursiva ── */
+  var TAXON_ABBR_HAS = /\b(?:ssp|spp?)\b/i;
+  var TAXON_ABBR_SPLIT = /(\b(?:ssp|spp?)\b\.?)/i;
+  var TAXON_ABBR_EXACT = /^(?:ssp|spp?)\.?$/i;
+  var TAXON_ABBR_IGNORE = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CODE: 1, PRE: 1 };
+
+  function buildTaxonAbbrFragment(text) {
+    var frag = document.createDocumentFragment();
+    String(text == null ? '' : text).split(TAXON_ABBR_SPLIT).forEach(function (parte) {
+      if (!parte) return;
+      if (TAXON_ABBR_EXACT.test(parte)) {
+        var span = document.createElement('span');
+        span.className = 'sp-normal';
+        span.style.fontStyle = 'normal';
+        span.textContent = parte;
+        frag.appendChild(span);
+      } else {
+        frag.appendChild(document.createTextNode(parte));
+      }
+    });
+    return frag;
+  }
+
+  function appendScientificText(target, text) {
+    if (!target || text == null) return target;
+    target.appendChild(buildTaxonAbbrFragment(text));
+    return target;
+  }
+
+  function installTaxonAbbrRule() {
+    if (typeof document === 'undefined' || !document.createTreeWalker) return;
+
+    function processRoot(root) {
+      if (!root) return;
+      var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode: function (node) {
+          var parent = node.parentNode;
+          if (!parent || parent.nodeType !== 1) return NodeFilter.FILTER_REJECT;
+          if (TAXON_ABBR_IGNORE[parent.tagName] || parent.classList.contains('sp-normal')) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          if (!TAXON_ABBR_HAS.test(node.nodeValue)) return NodeFilter.FILTER_REJECT;
+          // Solo actúa si el texto realmente se está viendo en cursiva.
+          if (global.getComputedStyle(parent).fontStyle === 'normal') return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+
+      var nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+
+      nodes.forEach(function (node) {
+        if (!node.parentNode) return;
+        node.parentNode.replaceChild(buildTaxonAbbrFragment(node.nodeValue), node);
+      });
+    }
+
+    function start() {
+      if (!document.body) return;
+      var pending = false;
+      function schedule() {
+        if (pending) return;
+        pending = true;
+        var raf = global.requestAnimationFrame || function (fn) { return global.setTimeout(fn, 16); };
+        raf(function () {
+          pending = false;
+          processRoot(document.body);
+        });
+      }
+
+      if (global.MutationObserver) {
+        new global.MutationObserver(schedule).observe(document.body, {
+          childList: true,
+          subtree: true,
+          characterData: true
+        });
+      }
+      schedule();
+    }
+
+    if (document.body) start();
+    else document.addEventListener('DOMContentLoaded', start);
+  }
+
+  installTaxonAbbrRule();
+
   var IE = {
     GH_API: GH_API,
     GH_RAW: GH_RAW,
@@ -839,6 +1016,7 @@
     capitalize: capitalize,
     truncateText: truncateText,
     escapeHtml: escapeHtml,
+    appendScientificText: appendScientificText,
     cleanValue: cleanValue,
     safeGet: safeGet,
     safeSet: safeSet,

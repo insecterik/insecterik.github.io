@@ -111,7 +111,7 @@
     border-bottom:1px solid #e1e9e5;
   }
 
-  .species-row .row-text{ padding-top:4px; }
+  .species-row .row-text{ padding-top:4px; min-width:0; overflow-wrap:anywhere; }
 
   .species-row .scientific{
     font-size:14px;
@@ -173,6 +173,7 @@
 
   .collection-card{
     display:block;
+    min-width:0;
     background:#fff;
     border-radius:14px;
     overflow:hidden;
@@ -203,13 +204,14 @@
     display:block;
   }
 
-  .collection-card .card-body{ padding:16px 18px 20px; }
+  .collection-card .card-body{ padding:16px 18px 20px; min-width:0; }
 
   .collection-card h3{
     margin:0 0 6px;
     font-size:18px;
     font-weight:800;
     color:#e1e9e5;
+    overflow-wrap:anywhere;
   }
 
   .collection-card p{
@@ -217,6 +219,12 @@
     font-size:13px;
     color:var(--gris-texto);
     line-height:1.5;
+    overflow-wrap:anywhere;
+    word-break:break-word;
+    display:-webkit-box;
+    -webkit-line-clamp:3;
+    -webkit-box-orient:vertical;
+    overflow:hidden;
   }
 
   footer{
@@ -519,7 +527,9 @@
       html += '<div class="card-body">';
       html += '<h3>' + c.name + '</h3>';
       if (c.description) {
-        html += '<p>' + c.description + '</p>';
+        var shortColDesc = (window.IE && IE.truncateText) ? IE.truncateText(c.description) : c.description;
+        var esc = (window.IE && IE.escapeHtml) ? IE.escapeHtml : function (v) { return String(v); };
+        html += '<p>' + esc(shortColDesc) + '</p>';
       }
       html += '</div></a>';
     });
@@ -572,66 +582,6 @@
 
     rowsEl.innerHTML = html;
   }
-})();
-</script>
-<style>
-  .sp-normal{ font-style:normal !important; }
-</style>
-<script>
-// ── REGLA GLOBAL: "sp" y "spp" nunca en cursiva ──
-(function () {
-  var TIENE_SP = /\bspp?\b/i;
-  var PARTIR   = /(\bspp?\b\.?)/i;
-  var ES_SP    = /^spp?\.?$/i;
-  var IGNORAR  = { SCRIPT:1, STYLE:1, TEXTAREA:1, CODE:1, PRE:1 };
-
-  function procesar(raiz) {
-    var walker = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, {
-      acceptNode: function (n) {
-        var p = n.parentNode;
-        if (!p || p.nodeType !== 1) return NodeFilter.FILTER_REJECT;
-        if (IGNORAR[p.tagName] || p.classList.contains('sp-normal')) return NodeFilter.FILTER_REJECT;
-        if (!TIENE_SP.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
-        // Solo actúa si el texto realmente se está viendo en cursiva
-        if (getComputedStyle(p).fontStyle === 'normal') return NodeFilter.FILTER_REJECT;
-        return NodeFilter.FILTER_ACCEPT;
-      }
-    });
-
-    var nodos = [];
-    while (walker.nextNode()) nodos.push(walker.currentNode);
-
-    nodos.forEach(function (n) {
-      var frag = document.createDocumentFragment();
-      n.nodeValue.split(PARTIR).forEach(function (parte) {
-        if (!parte) return;
-        if (ES_SP.test(parte)) {
-          var s = document.createElement('span');
-          s.className = 'sp-normal';
-          s.textContent = parte;
-          frag.appendChild(s);
-        } else {
-          frag.appendChild(document.createTextNode(parte));
-        }
-      });
-      n.parentNode.replaceChild(frag, n);
-    });
-  }
-
-  // Ejecuta al cargar y cada vez que el contenido cambie
-  // (tarjetas nuevas, filtros, "Cargar más", ficha de la especie, etc.)
-  var pendiente = false;
-  function programar() {
-    if (pendiente) return;
-    pendiente = true;
-    requestAnimationFrame(function () {
-      pendiente = false;
-      procesar(document.body);
-    });
-  }
-
-  new MutationObserver(programar).observe(document.body, { childList: true, subtree: true, characterData: true });
-  programar();
 })();
 </script>
 <script src="js/features.js"></script>

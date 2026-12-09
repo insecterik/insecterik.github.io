@@ -260,6 +260,8 @@
       line-height: 1.7;
       color: #a9bbb5;
       margin: 0 0 16px;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
     }
 
     /* ===== DATA CARD ===== */
@@ -863,6 +865,7 @@
             var recordLabel = sp.registro || '';
             return {
               id: slugify(sp.title) + '-' + slugify(sp.__path),
+              path: sp.__path || sp.path || '',
               categoryId: catId,
               name: sp.title || '(sin nombre)',
               scientificName: scientificName,
@@ -893,6 +896,7 @@
           }
 
           renderSpecies(sp, categories, species);
+          refreshDescriptionFromRaw(sp);
 
           // Expone la especie para las mejoras interactivas (libreta, compartir,
           // especies relacionadas) y avisa cuando ya está pintada.
@@ -914,6 +918,50 @@
           cur = cur.parentId ? categories.find(function (c) { return c.id === cur.parentId; }) : null;
         }
         return parts;
+      }
+
+      function renderDescription(descEl, text) {
+        if (!descEl) return;
+        descEl.textContent = '';
+        if (text) {
+          var p = document.createElement('p');
+          p.textContent = text;
+          descEl.appendChild(p);
+        } else {
+          var pEmpty = document.createElement('p');
+          pEmpty.style.color = '#8a9a95';
+          pEmpty.textContent = 'Sin descripción registrada todavía.';
+          descEl.appendChild(pEmpty);
+        }
+      }
+
+      // Completa la descripción desde el .md original si el Worker en vivo
+      // devolvió una versión recortada o en caché.
+      function refreshDescriptionFromRaw(sp) {
+        if (!sp || !sp.path || typeof fetch !== 'function') return;
+        var isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        var primary = isLocal ? sp.path : (GH_RAW + sp.path + '?v=' + Date.now());
+        var fallback = isLocal ? (GH_RAW + sp.path + '?v=' + Date.now()) : sp.path;
+
+        function fetchText(url) {
+          return fetch(url, { cache: 'no-store' }).then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.text();
+          });
+        }
+
+        fetchText(primary)
+          .catch(function () { return fetchText(fallback); })
+          .then(function (raw) {
+            var fm = parseFrontMatter(raw);
+            if (!fm || typeof fm.descripcion !== 'string') return;
+            var fresh = (window.IE && IE.cleanValue) ? IE.cleanValue(fm.descripcion) : fm.descripcion.trim();
+            if (fresh && fresh !== sp.description) {
+              sp.description = fresh;
+              renderDescription(document.getElementById('speciesDescription'), fresh);
+            }
+          })
+          .catch(function () { /* conserva la descripción ya renderizada */ });
       }
 
       // ── RENDER PRINCIPAL DE LA PÁGINA DE ESPECIE ──
@@ -968,33 +1016,14 @@
         var sciEl = document.getElementById('speciesScientific');
         if (sp.scientificName) {
           sciEl.textContent = '';
-          // Separa el texto dejando "sp", "sp.", "spp" y "spp." como partes aparte
-          sp.scientificName.split(/(\bspp?\b\.?)/i).forEach(function (parte) {
-            if (!parte) return;
-            if (/^spp?\.?$/i.test(parte)) {
-              var normal = document.createElement('span');
-              normal.style.fontStyle = 'normal';
-              normal.textContent = parte;
-              sciEl.appendChild(normal);
-            } else {
-              sciEl.appendChild(document.createTextNode(parte));
-            }
-          });
+          // Separa el texto dejando "sp", "spp" y "ssp" (con o sin punto) sin cursiva
+          IE.appendScientificText(sciEl, sp.scientificName);
           sciEl.style.display = 'block';
         }
 
         // ----- 4. Descripción -----
         var descEl = document.getElementById('speciesDescription');
-        if (sp.description) {
-          var p = document.createElement('p');
-          p.textContent = sp.description;
-          descEl.appendChild(p);
-        } else {
-          var pEmpty = document.createElement('p');
-          pEmpty.style.color = '#8a9a95';
-          pEmpty.textContent = 'Sin descripción registrada todavía.';
-          descEl.appendChild(pEmpty);
-        }
+        renderDescription(descEl, sp.description);
 
         // ----- 5. Grupos y Categoría: una sola línea tipo ruta, con flechas, terminando en la especie -----
         var taxonomyCard = document.getElementById('taxonomyCard');
@@ -1044,19 +1073,9 @@
             var val = document.createElement('span');
             val.className = 'value';
             if (tx[level.key] && level.key === 'especie_taxonomica') {
-              // El valor de "Especie" va en cursiva, salvo las palabras sp y spp
+              // El valor de "Especie" va en cursiva, salvo las palabras sp, spp y ssp
               val.style.fontStyle = 'italic';
-              tx[level.key].split(/(\bspp?\b\.?)/i).forEach(function (parte) {
-                if (!parte) return;
-                if (/^spp?\.?$/i.test(parte)) {
-                  var normal = document.createElement('span');
-                  normal.style.fontStyle = 'normal';
-                  normal.textContent = parte;
-                  val.appendChild(normal);
-                } else {
-                  val.appendChild(document.createTextNode(parte));
-                }
-              });
+              IE.appendScientificText(val, tx[level.key]);
             } else if (tx[level.key]) {
               val.textContent = tx[level.key];
             } else {
@@ -1302,66 +1321,6 @@
       }
     })();
   </script>
-<style>
-  .sp-normal{ font-style:normal !important; }
-</style>
-<script>
-// ── REGLA GLOBAL: "sp" y "spp" nunca en cursiva ──
-(function () {
-  var TIENE_SP = /\bspp?\b/i;
-  var PARTIR   = /(\bspp?\b\.?)/i;
-  var ES_SP    = /^spp?\.?$/i;
-  var IGNORAR  = { SCRIPT:1, STYLE:1, TEXTAREA:1, CODE:1, PRE:1 };
-
-  function procesar(raiz) {
-    var walker = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, {
-      acceptNode: function (n) {
-        var p = n.parentNode;
-        if (!p || p.nodeType !== 1) return NodeFilter.FILTER_REJECT;
-        if (IGNORAR[p.tagName] || p.classList.contains('sp-normal')) return NodeFilter.FILTER_REJECT;
-        if (!TIENE_SP.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
-        // Solo actúa si el texto realmente se está viendo en cursiva
-        if (getComputedStyle(p).fontStyle === 'normal') return NodeFilter.FILTER_REJECT;
-        return NodeFilter.FILTER_ACCEPT;
-      }
-    });
-
-    var nodos = [];
-    while (walker.nextNode()) nodos.push(walker.currentNode);
-
-    nodos.forEach(function (n) {
-      var frag = document.createDocumentFragment();
-      n.nodeValue.split(PARTIR).forEach(function (parte) {
-        if (!parte) return;
-        if (ES_SP.test(parte)) {
-          var s = document.createElement('span');
-          s.className = 'sp-normal';
-          s.textContent = parte;
-          frag.appendChild(s);
-        } else {
-          frag.appendChild(document.createTextNode(parte));
-        }
-      });
-      n.parentNode.replaceChild(frag, n);
-    });
-  }
-
-  // Ejecuta al cargar y cada vez que el contenido cambie
-  // (tarjetas nuevas, filtros, "Cargar más", ficha de la especie, etc.)
-  var pendiente = false;
-  function programar() {
-    if (pendiente) return;
-    pendiente = true;
-    requestAnimationFrame(function () {
-      pendiente = false;
-      procesar(document.body);
-    });
-  }
-
-  new MutationObserver(programar).observe(document.body, { childList: true, subtree: true, characterData: true });
-  programar();
-})();
-</script>
 <script src="js/features.js"></script>
 </body>
 

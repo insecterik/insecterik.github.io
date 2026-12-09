@@ -56,13 +56,42 @@ fragment Folder on Tree {
 }
 `;
 
+function unescapeDoubleQuoted(str) {
+  return str.replace(/\\([\\/"'nrtbf]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4})/g, (_, esc) => {
+    if (esc === 'n') return '\n';
+    if (esc === 'r') return '\r';
+    if (esc === 't') return '\t';
+    if (esc === 'b') return '\b';
+    if (esc === 'f') return '\f';
+    if (esc.charAt(0) === 'x' || esc.charAt(0) === 'u') {
+      return String.fromCharCode(parseInt(esc.slice(1), 16));
+    }
+    return esc;
+  });
+}
+
+function hasClosingQuote(str, quote) {
+  if (!str || str.charAt(str.length - 1) !== quote) return false;
+  if (quote === "'") {
+    let quotes = 0;
+    for (let k = str.length - 1; k >= 0 && str.charAt(k) === "'"; k--) quotes++;
+    return quotes % 2 === 1;
+  }
+  let backslashes = 0;
+  for (let j = str.length - 2; j >= 0 && str.charAt(j) === '\\'; j--) backslashes++;
+  return backslashes % 2 === 0;
+}
+
 function cleanValue(value) {
-  let out = String(value == null ? '' : value).trim();
+  const out = String(value == null ? '' : value).trim();
   if (out.length >= 2) {
     const first = out.charAt(0);
     const last = out.charAt(out.length - 1);
-    if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
-      out = out.slice(1, -1);
+    if (first === '"' && last === '"') {
+      return unescapeDoubleQuoted(out.slice(1, -1));
+    }
+    if (first === "'" && last === "'") {
+      return out.slice(1, -1).replace(/''/g, "'");
     }
   }
   return out;
@@ -83,6 +112,8 @@ function parseFrontMatter(raw) {
   let container = null; // 'array' | 'object' | 'unknown' | 'block' | 'scalar'
   let pendingObject = null;
   let blockStyle = null;  // '>' texto plegado | '|' texto literal
+  let blockChomp = null;  // '' | '-' | '+'
+  let blockLines = [];
   let scalarQuote = null; // comilla de un escalar que sigue en otras líneas
 
   function flushObjectItem() {
@@ -93,46 +124,89 @@ function parseFrontMatter(raw) {
     pendingObject = null;
   }
 
+  function finishBlock() {
+    if (container !== 'block' || !currentKey) return;
+    if (blockChomp !== '+') {
+      while (blockLines.length && blockLines[blockLines.length - 1] === '') {
+        blockLines.pop();
+      }
+    }
+    if (blockStyle === '|') {
+      data[currentKey] = blockLines.join('\n');
+    } else {
+      let out = '';
+      let blanks = 0;
+      for (let b = 0; b < blockLines.length; b++) {
+        if (blockLines[b] === '') {
+          blanks++;
+        } else {
+          if (out) out += blanks > 0 ? '\n'.repeat(blanks) : ' ';
+          else if (blanks > 0) out += '\n'.repeat(blanks);
+          out += blockLines[b];
+          blanks = 0;
+        }
+      }
+      if (blockChomp === '+' && blanks > 0) out += '\n'.repeat(blanks);
+      data[currentKey] = out;
+    }
+    container = null;
+    blockStyle = null;
+    blockChomp = null;
+    blockLines = [];
+  }
+
   for (const line of lines) {
     const indent = line.search(/\S/);
     const trimmed = line.trim();
 
-    // Contenido de un escalar de bloque (>, |): se conserva tal cual.
+    // Un bloque (>, |) termina en cuanto llega una línea no vacía en nivel raíz.
+    if (container === 'block' && indent === 0 && trimmed) {
+      finishBlock();
+    }
+
+    // Contenido de un escalar de bloque (>, |): se conserva sin interpretarlo como YAML.
     if (container === 'block' && currentKey) {
-      if (!trimmed) {
-        data[currentKey] += '\n';
-      } else {
-        data[currentKey] += (data[currentKey] ? (blockStyle === '|' ? '\n' : ' ') : '') + trimmed;
-      }
+      blockLines.push(trimmed ? trimmed : '');
       continue;
     }
 
-    if (!trimmed) continue;
+    if (!trimmed) {
+      if (container === 'scalar' && scalarQuote && currentKey) {
+        data[currentKey] += '\n';
+      }
+      continue;
+    }
     if (indent === 0 && trimmed.charAt(0) === '#') continue;
 
     if (indent === 0) {
       flushObjectItem();
       const kv = /^([A-Za-z0-9_]+):\s*(.*)$/.exec(trimmed);
-      if (!kv) continue;
+      if (!kv) {
+        container = null;
+        scalarQuote = null;
+        continue;
+      }
 
       currentKey = kv[1];
       const valueRaw = (kv[2] || '').trim();
       const firstChar = valueRaw.charAt(0);
-      const lastChar = valueRaw.charAt(valueRaw.length - 1);
       scalarQuote = null;
       blockStyle = null;
+      blockChomp = null;
+      blockLines = [];
 
       // Escalares de bloque de YAML: descripcion: >- o descripcion: |
       if (/^[>|][+-]?$/.test(valueRaw)) {
         data[currentKey] = '';
         container = 'block';
         blockStyle = valueRaw.charAt(0);
+        blockChomp = valueRaw.slice(1);
         continue;
       }
 
       // Escalar entre comillas que continúa en las líneas siguientes.
       if ((firstChar === '"' || firstChar === "'") &&
-          (valueRaw.length < 2 || lastChar !== firstChar)) {
+          (valueRaw.length < 2 || !hasClosingQuote(valueRaw, firstChar))) {
         data[currentKey] = valueRaw.slice(1);
         container = 'scalar';
         scalarQuote = firstChar;
@@ -156,9 +230,16 @@ function parseFrontMatter(raw) {
 
     // Continuación de un escalar entre comillas.
     if (container === 'scalar' && scalarQuote) {
-      data[currentKey] += (data[currentKey] ? ' ' : '') + trimmed;
-      if (trimmed.charAt(trimmed.length - 1) === scalarQuote) {
+      const prevScalar = data[currentKey];
+      const joiner = (!prevScalar || prevScalar.slice(-1) === '\n') ? '' : ' ';
+      data[currentKey] = prevScalar + joiner + trimmed;
+      if (hasClosingQuote(trimmed, scalarQuote)) {
         data[currentKey] = data[currentKey].slice(0, -1);
+        if (scalarQuote === '"') {
+          data[currentKey] = unescapeDoubleQuoted(data[currentKey]);
+        } else {
+          data[currentKey] = data[currentKey].replace(/''/g, "'");
+        }
         scalarQuote = null;
         container = null;
       }
@@ -201,9 +282,16 @@ function parseFrontMatter(raw) {
         container = 'object';
       }
       data[currentKey][nestedKv[1]] = cleanValue(nestedKv[2]);
+      continue;
+    }
+
+    if (container === 'unknown') {
+      data[currentKey] = cleanValue(trimmed);
+      container = null;
     }
   }
 
+  finishBlock();
   flushObjectItem();
 
   for (const key of Object.keys(data)) {

@@ -52,7 +52,7 @@
   .records-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:24px; }
   .record-card{
     background:#fff; border-radius:16px; overflow:hidden; box-shadow:0 4px 16px rgba(0,0,0,.08);
-    display:flex; flex-direction:column; transition:transform .2s ease, box-shadow .2s ease;
+    display:flex; flex-direction:column; min-width:0; transition:transform .2s ease, box-shadow .2s ease;
   }
   .record-card:hover{ transform:translateY(-4px); box-shadow:0 10px 24px rgba(0,0,0,.14); }
   html[data-theme="dark"] .record-card{ background:#14231f; box-shadow:0 4px 16px rgba(0,0,0,.35); }
@@ -78,10 +78,14 @@
     color:#d7f5e8;
     border:1px solid #3a7a69;
   }
-  .record-body{ padding:18px; display:flex; flex-direction:column; gap:8px; flex:1; }
-  .record-title{ margin:0; font-size:20px; color:var(--verde-texto); line-height:1.2; }
-  .record-sub{ margin:0; font-size:13px; color:var(--gris-texto); }
-  .record-desc{ margin:0; font-size:14px; color:#4a4a4a; line-height:1.55; }
+  .record-body{ padding:18px; display:flex; flex-direction:column; gap:8px; flex:1; min-width:0; }
+  .record-title{ margin:0; font-size:20px; color:var(--verde-texto); line-height:1.2; overflow-wrap:anywhere; }
+  .record-sub{ margin:0; font-size:13px; color:var(--gris-texto); overflow-wrap:anywhere; }
+  .record-desc{
+    margin:0; font-size:14px; color:#4a4a4a; line-height:1.55;
+    overflow-wrap:anywhere; word-break:break-word;
+    display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+  }
   .record-meta{ display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:auto; padding-top:10px; border-top:1px solid #eef2f0; font-size:12px; color:var(--gris-texto); }
   .record-meta span{ display:inline-flex; align-items:center; gap:5px; }
   .record-actions{ margin-top:10px; }
@@ -197,7 +201,7 @@
       var author = (sp.autores && sp.autores.length ? sp.autores.join(', ') : '');
       var desc = (sp.description || '').trim();
       if (desc) desc = (window.IE && IE.truncateText)
-        ? IE.truncateText(desc, 160)
+        ? IE.truncateText(desc)
         : desc;
       return '<article class="record-card">' +
         '<div class="record-photo">' +

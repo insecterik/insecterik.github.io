@@ -212,6 +212,7 @@
     transition:transform .2s ease, box-shadow .2s ease;
     display:flex;
     flex-direction:column;
+    min-width:0;
   }
 
   .card:hover{
@@ -259,6 +260,7 @@
   .card-content{
     padding:18px 18px 20px;
     flex:1;
+    min-width:0;
     display:flex;
     flex-direction:column;
   }
@@ -316,7 +318,12 @@
     color:#4a4a4a;
     line-height:1.5;
     margin:0 0 10px;
-    flex:1;
+    overflow-wrap:anywhere;
+    word-break:break-word;
+    display:-webkit-box;
+    -webkit-line-clamp:3;
+    -webkit-box-orient:vertical;
+    overflow:hidden;
   }
 
   .card .cientifico{
@@ -325,7 +332,8 @@
     font-style:italic;
     border-top:1px solid #eef2f0;
     padding-top:10px;
-    margin:0;
+    margin:auto 0 0;
+    overflow-wrap:anywhere;
   }
 
   /* ===== REGISTROS AGRUPADOS ===== */
@@ -2211,7 +2219,7 @@
       var desc = document.createElement('p');
       desc.className = 'descripcion';
       desc.textContent = (window.IE && IE.truncateText)
-        ? IE.truncateText(sp.description, 170)
+        ? IE.truncateText(sp.description)
         : sp.description;
       content.appendChild(desc);
     }
@@ -2219,18 +2227,8 @@
     if (sp.scientificName) {
   var sci = document.createElement('p');
   sci.className = 'cientifico';
-  // Separa el texto dejando "sp", "sp.", "spp" y "spp." como partes aparte, sin cursiva
-  sp.scientificName.split(/(\bspp?\b\.?)/i).forEach(function (parte) {
-    if (!parte) return;
-    if (/^spp?\.?$/i.test(parte)) {
-      var normal = document.createElement('span');
-      normal.style.fontStyle = 'normal';
-      normal.textContent = parte;
-      sci.appendChild(normal);
-    } else {
-      sci.appendChild(document.createTextNode(parte));
-    }
-  });
+  // Separa el texto dejando "sp", "spp" y "ssp" (con o sin punto) sin cursiva
+  IE.appendScientificText(sci, sp.scientificName);
   content.appendChild(sci);
 }
     // Acciones de la libreta de campo (favorita / vista)
@@ -2628,66 +2626,6 @@
 
   updateCounter(1);
   startAuto();
-})();
-</script>
-<style>
-  .sp-normal{ font-style:normal !important; }
-</style>
-<script>
-// ── REGLA GLOBAL: "sp" y "spp" nunca en cursiva ──
-(function () {
-  var TIENE_SP = /\bspp?\b/i;
-  var PARTIR   = /(\bspp?\b\.?)/i;
-  var ES_SP    = /^spp?\.?$/i;
-  var IGNORAR  = { SCRIPT:1, STYLE:1, TEXTAREA:1, CODE:1, PRE:1 };
-
-  function procesar(raiz) {
-    var walker = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, {
-      acceptNode: function (n) {
-        var p = n.parentNode;
-        if (!p || p.nodeType !== 1) return NodeFilter.FILTER_REJECT;
-        if (IGNORAR[p.tagName] || p.classList.contains('sp-normal')) return NodeFilter.FILTER_REJECT;
-        if (!TIENE_SP.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
-        // Solo actúa si el texto realmente se está viendo en cursiva
-        if (getComputedStyle(p).fontStyle === 'normal') return NodeFilter.FILTER_REJECT;
-        return NodeFilter.FILTER_ACCEPT;
-      }
-    });
-
-    var nodos = [];
-    while (walker.nextNode()) nodos.push(walker.currentNode);
-
-    nodos.forEach(function (n) {
-      var frag = document.createDocumentFragment();
-      n.nodeValue.split(PARTIR).forEach(function (parte) {
-        if (!parte) return;
-        if (ES_SP.test(parte)) {
-          var s = document.createElement('span');
-          s.className = 'sp-normal';
-          s.textContent = parte;
-          frag.appendChild(s);
-        } else {
-          frag.appendChild(document.createTextNode(parte));
-        }
-      });
-      n.parentNode.replaceChild(frag, n);
-    });
-  }
-
-  // Ejecuta al cargar y cada vez que el contenido cambie
-  // (tarjetas nuevas, filtros, "Cargar más", ficha de la especie, etc.)
-  var pendiente = false;
-  function programar() {
-    if (pendiente) return;
-    pendiente = true;
-    requestAnimationFrame(function () {
-      pendiente = false;
-      procesar(document.body);
-    });
-  }
-
-  new MutationObserver(programar).observe(document.body, { childList: true, subtree: true, characterData: true });
-  programar();
 })();
 </script>
 <script src="js/features.js"></script>

@@ -11,7 +11,7 @@ fecha: 2015-07-14T09:52:00.000-05:00
 vereda:
   - LLANOS
 imagenes:
-  - /images/uploads/cuatro-espejos.jpeg
+  - /images/uploads/cuatro-espejos1.jpeg
 autores:
   - InsectErik
 ---

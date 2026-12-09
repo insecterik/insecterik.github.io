@@ -11,8 +11,8 @@ ubicacion: Tomada en la Quebrada La Tocola - Tibirita.
 vereda:
   - LAGUNA
 imagenes:
-  - /images/uploads/mariposa-azul.png
-  - /images/uploads/mariposa-azul-2.png
+  - /images/uploads/mariposa-azulff.png
+  - /images/uploads/mariposa-azul-2yy.png
 autores:
   - InsectErik
 ---

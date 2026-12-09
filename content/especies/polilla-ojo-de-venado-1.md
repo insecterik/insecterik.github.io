@@ -11,7 +11,7 @@ fecha: 2015-07-27T15:11:00.000-05:00
 vereda:
   - LLANOS
 imagenes:
-  - /images/uploads/automeris-sp.jpeg
+  - /images/uploads/automeris-sp2.jpeg
 autores:
   - InsectErik
 ---

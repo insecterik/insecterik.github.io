@@ -11,7 +11,7 @@ ubicacion: Tomada en la Quebrada El Pueblo
 vereda:
   - CASCO URBANO
 imagenes:
-  - /images/uploads/azul-de-dos-barras.jpeg
+  - /images/uploads/azul-de-dos-barras1.jpeg
 autores:
   - InsectErik
 ---

@@ -715,11 +715,20 @@
       }
 
       function cleanValue(v) {
-        v = v.trim();
+        if (Array.isArray(v)) v = v.length ? v[0] : '';
+        v = (v == null ? '' : String(v)).trim();
         if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
           v = v.slice(1, -1);
         }
         return v;
+      }
+
+      function cleanField(v) {
+        if (Array.isArray(v)) v = v.length ? v[0] : '';
+        if (v == null) return '';
+        return (window.IE && typeof IE.cleanValue === 'function')
+          ? IE.cleanValue(v)
+          : cleanValue(v);
       }
 
       function slugify(str) {
@@ -789,13 +798,17 @@
 
       // ── CARGAR LOS 6 NIVELES (REINO → GRUPO → SUBGRUPO → CATEGORÍA → SUBCATEGORÍA) Y ESPECIES, IGUAL QUE EN index.html ──
       var LEVELS = [
-        { folder: 'content/reinos', parentFields: [] },
-        { folder: 'content/grupos', parentFields: ['reino'] },
-        { folder: 'content/subgrupos', parentFields: ['grupo', 'reino'] },
-        { folder: 'content/categorias', parentFields: ['subgrupo', 'grupo', 'reino'] },
-        { folder: 'content/subcategorias', parentFields: ['categoria', 'subgrupo', 'grupo', 'reino'] }
+        { key: 'reinos', folder: 'content/reinos', parentFields: [] },
+        { key: 'grupos', folder: 'content/grupos', parentFields: ['reino'] },
+        { key: 'subgrupos', folder: 'content/subgrupos', parentFields: ['grupo', 'reino'] },
+        { key: 'categorias', folder: 'content/categorias', parentFields: ['subgrupo', 'grupo', 'reino'] },
+        { key: 'subcategorias', folder: 'content/subcategorias', parentFields: ['categoria', 'subgrupo', 'grupo', 'reino'] }
       ];
       var SPECIES_PARENT_FIELDS = ['subcategoria', 'categoria', 'subgrupo', 'grupo', 'reino'];
+      var FIELD_LEVEL = {
+        reino: 'reinos', grupo: 'grupos', subgrupo: 'subgrupos',
+        categoria: 'categorias', subcategoria: 'subcategorias'
+      };
 
       var LEVEL_LABELS = ['Grupo General', 'Grupo Biológico', 'Grupo de Organismos', 'Grupo Específico', 'Categoría Menor'];
 
@@ -836,55 +849,76 @@
           LEVELS.forEach(function (lvl, idx) {
             var rawItems = results[idx];
             rawItems.forEach(function (item) {
-              var parentName = null;
+              var parentId = null;
               for (var i = 0; i < lvl.parentFields.length; i++) {
-                if (item[lvl.parentFields[i]]) { parentName = item[lvl.parentFields[i]]; break; }
+                var pf = lvl.parentFields[i];
+                var parentSlug = slugify(cleanField(item[pf]));
+                if (parentSlug) { parentId = FIELD_LEVEL[pf] + ':' + parentSlug; break; }
               }
+              var title = cleanField(item.title) || '(sin nombre)';
               categories.push({
-                id: slugify(item.title),
-                parentId: parentName ? slugify(parentName) : null,
-                name: item.title || '(sin nombre)',
+                id: lvl.key + ':' + slugify(title),
+                parentId: parentId,
+                name: title,
                 levelLabel: LEVEL_LABELS[idx],
-                description: item.descripcion || '',
-                image: item.imagen || ''
+                description: cleanField(item.descripcion),
+                image: cleanField(item.imagen)
               });
             });
           });
 
           var rawEspecies = results[results.length - 1];
           var species = rawEspecies.map(function (sp) {
+            var cleanLevels = {
+              reino: cleanField(sp.reino),
+              grupo: cleanField(sp.grupo),
+              subgrupo: cleanField(sp.subgrupo),
+              categoria: cleanField(sp.categoria),
+              subcategoria: cleanField(sp.subcategoria)
+            };
             var catId = null;
+            var fallbackCatId = null;
             for (var i = 0; i < SPECIES_PARENT_FIELDS.length; i++) {
-              if (sp[SPECIES_PARENT_FIELDS[i]]) { catId = slugify(sp[SPECIES_PARENT_FIELDS[i]]); break; }
+              var sf = SPECIES_PARENT_FIELDS[i];
+              var levelSlug = slugify(cleanLevels[sf]);
+              if (!levelSlug) continue;
+              var candidateId = FIELD_LEVEL[sf] + ':' + levelSlug;
+              if (!fallbackCatId) fallbackCatId = candidateId;
+              if (categories.some(function (c) { return c.id === candidateId; })) {
+                catId = candidateId;
+                break;
+              }
             }
+            if (!catId) catId = fallbackCatId;
 
             var imagenes = Array.isArray(sp.imagenes) ? sp.imagenes
               : (sp.imagenes ? [sp.imagenes] : []);
 
-            var scientificName = sp.cientifico || '';
-            var recordLabel = sp.registro || '';
+            var title = cleanField(sp.title) || '(sin nombre)';
+            var scientificName = cleanField(sp.cientifico);
+            var recordLabel = cleanField(sp.registro);
             return {
-              id: slugify(sp.title) + '-' + slugify(sp.__path),
+              id: slugify(title) + '-' + slugify(sp.__path),
               path: sp.__path || sp.path || '',
               categoryId: catId,
-              name: sp.title || '(sin nombre)',
+              name: title,
               scientificName: scientificName,
-              description: sp.descripcion || '',
-              location: sp.ubicacion || '',
+              description: cleanField(sp.descripcion),
+              location: cleanField(sp.ubicacion),
               vereda: Array.isArray(sp.vereda) ? sp.vereda.filter(Boolean) : (sp.vereda ? [sp.vereda] : []),
-              date: sp.fecha || '',
+              date: cleanField(sp.fecha),
               photos: imagenes,
               taxonomia: sp.taxonomia || {},
               autores: Array.isArray(sp.autores) ? sp.autores.filter(Boolean)
                 : (sp.autores ? [sp.autores] : (sp.autor ? [sp.autor] : [])),
-              reino: sp.reino || '',
-              grupo: sp.grupo || '',
-              subgrupo: sp.subgrupo || '',
-              categoria: sp.categoria || '',
-              subcategoria: sp.subcategoria || '',
-              categoryLabel: sp.subcategoria || sp.categoria || sp.subgrupo || sp.grupo || sp.reino || '',
+              reino: cleanLevels.reino,
+              grupo: cleanLevels.grupo,
+              subgrupo: cleanLevels.subgrupo,
+              categoria: cleanLevels.categoria,
+              subcategoria: cleanLevels.subcategoria,
+              categoryLabel: cleanLevels.subcategoria || cleanLevels.categoria || cleanLevels.subgrupo || cleanLevels.grupo || cleanLevels.reino || '',
               recordLabel: recordLabel,
-              speciesKey: slugify(scientificName || sp.title || '')
+              speciesKey: slugify(scientificName || title)
             };
           });
 
@@ -910,12 +944,18 @@
 
       // ── HELPERS DE RUTA DE CATEGORÍA (igual lógica que index.html, soporta cualquier profundidad) ──
       // Devuelve un array ordenado de raíz -> hoja, cada elemento: { name, levelLabel }
-      function getCatPath(categories, catId) {
+      function getCatPath(categories, catId, sp) {
         var parts = [];
         var cur = categories.find(function (c) { return c.id === catId; });
-        while (cur) {
+        var guard = 0;
+        while (cur && guard++ < 10) {
           parts.unshift({ name: cur.name, levelLabel: cur.levelLabel });
           cur = cur.parentId ? categories.find(function (c) { return c.id === cur.parentId; }) : null;
+        }
+        if (!parts.length && sp) {
+          ['reino', 'grupo', 'subgrupo', 'categoria', 'subcategoria'].forEach(function (field, idx) {
+            if (sp[field]) parts.push({ name: sp[field], levelLabel: LEVEL_LABELS[idx] });
+          });
         }
         return parts;
       }
@@ -968,7 +1008,7 @@
       function renderSpecies(sp, categories, allSpecies) {
         var titleText = capitalize(sp.name);
         var imgs = sp.photos || [];
-        var catPath = getCatPath(categories, sp.categoryId); // ej: [{name:'Animalia',levelLabel:'Reino'}, {name:'Aves',levelLabel:'Grupo Principal'}, ...]
+        var catPath = getCatPath(categories, sp.categoryId, sp); // ej: [{name:'Animalia',levelLabel:'Reino'}, {name:'Aves',levelLabel:'Grupo Principal'}, ...]
         var leafCat = catPath.length ? catPath[catPath.length - 1] : null; // nivel más específico, justo arriba de la especie
 
         // Título de pestaña, breadcrumb y encabezado

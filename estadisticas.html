@@ -483,20 +483,31 @@
     return out;
   }
 
+  function cleanField(value) {
+    if (Array.isArray(value)) value = value.length ? value[0] : '';
+    if (value == null) return '';
+    return (window.IE && typeof IE.cleanValue === 'function')
+      ? IE.cleanValue(value)
+      : String(value).trim();
+  }
+
   // Las estadísticas trabajan con front matter sin normalizar. Esta copia
   // añade los campos que usan los modales y la agrupación de especies.
   function normalizeStatsSpecies(sp) {
     sp = sp || {};
     var copy = {};
     Object.keys(sp).forEach(function (key) { copy[key] = sp[key]; });
-    copy.name = sp.title || sp.name || '(sin nombre)';
-    copy.scientificName = sp.cientifico || sp.scientificName || '';
-    copy.date = sp.fecha || sp.date || '';
+    copy.name = cleanField(sp.title || sp.name) || '(sin nombre)';
+    copy.scientificName = cleanField(sp.cientifico || sp.scientificName);
+    copy.date = cleanField(sp.fecha || sp.date);
     copy.photos = Array.isArray(sp.photos) ? sp.photos
       : (Array.isArray(sp.imagenes) ? sp.imagenes : (sp.imagenes ? [sp.imagenes] : []));
     copy.vereda = Array.isArray(sp.vereda) ? sp.vereda : (sp.vereda ? [sp.vereda] : []);
     copy.autores = getAutores(sp);
-    copy.categoryLabel = sp.subcategoria || sp.categoria || sp.subgrupo || sp.grupo || sp.reino || '';
+    ['reino', 'grupo', 'subgrupo', 'categoria', 'subcategoria'].forEach(function (key) {
+      copy[key] = cleanField(sp[key]);
+    });
+    copy.categoryLabel = copy.subcategoria || copy.categoria || copy.subgrupo || copy.grupo || copy.reino || '';
     copy.id = sp.id || (IE.slugify(copy.name) + '-' + IE.slugify(sp.__path || ''));
     copy.speciesKey = (IE.speciesKeyOf ? IE.speciesKeyOf(copy) : IE.slugify(copy.scientificName || copy.name));
     return copy;
@@ -520,9 +531,11 @@
         });
       }
       ['reino', 'grupo', 'subgrupo', 'categoria', 'subcategoria'].forEach(function (key) {
-        if (!merged[key] && record[key]) merged[key] = record[key];
+        var val = cleanField(record[key]);
+        if (!merged[key] && val) merged[key] = val;
       });
     });
+    merged.categoryLabel = merged.subcategoria || merged.categoria || merged.subgrupo || merged.grupo || merged.reino || '';
     merged.autores = autores;
     if (!merged.taxonomia || !Object.keys(merged.taxonomia).length) merged.taxonomia = taxonomia;
     merged.recordCount = group.records.length;

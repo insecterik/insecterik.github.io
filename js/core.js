@@ -217,6 +217,9 @@
   }
 
   function cleanValue(value) {
+    if (Array.isArray(value)) {
+      value = value.length ? value[0] : '';
+    }
     value = (value == null ? '' : String(value)).trim();
     if (value.length >= 2) {
       var first = value.charAt(0);
@@ -486,6 +489,12 @@
     // Clave para agrupar registros independientes de la misma especie.
     // Prioriza nombre científico; si no existe, usa el nombre común.
     var speciesKey = slugify(scientificName || title);
+    var reino = cleanValue(fm.reino);
+    var grupo = cleanValue(fm.grupo);
+    var subgrupo = cleanValue(fm.subgrupo);
+    var categoria = cleanValue(fm.categoria);
+    var subcategoria = cleanValue(fm.subcategoria);
+
     return {
       id: slugify(title) + '-' + slugify(path),
       path: path,
@@ -498,17 +507,17 @@
       photos: photos,
       taxonomia: taxonomia,
       autores: namesFrom(fm.autores).length ? namesFrom(fm.autores) : namesFrom(fm.autor),
-      reino: cleanValue(fm.reino),
-      grupo: cleanValue(fm.grupo),
-      subgrupo: cleanValue(fm.subgrupo),
-      categoria: cleanValue(fm.categoria),
-      subcategoria: cleanValue(fm.subcategoria),
-      categoryLabel: cleanValue(fm.subcategoria || fm.categoria || fm.subgrupo || fm.grupo || fm.reino),
+      reino: reino,
+      grupo: grupo,
+      subgrupo: subgrupo,
+      categoria: categoria,
+      subcategoria: subcategoria,
+      categoryLabel: subcategoria || categoria || subgrupo || grupo || reino,
       recordLabel: recordLabel,
       speciesKey: speciesKey,
       searchText: [
         title, fm.cientifico, fm.descripcion, fm.ubicacion, recordLabel,
-        fm.reino, fm.grupo, fm.subgrupo, fm.categoria, fm.subcategoria
+        reino, grupo, subgrupo, categoria, subcategoria
       ].concat(namesFrom(fm.vereda), namesFrom(fm.autores), namesFrom(fm.autor))
         .join(' ').toLowerCase()
     };

@@ -157,18 +157,31 @@
       return file.replace(/\.md$/i, '');
     }
 
+    function cleanScalar(val){
+      if (Array.isArray(val)) val = val.length ? val[0] : '';
+      return val == null ? '' : String(val).trim();
+    }
+
     function normalizeEntry(raw, collectionKey){
-      var title = raw.title || raw.name || '(sin nombre)';
-      var sci = raw.cientifico || raw.scientificName || '';
+      var title = cleanScalar(raw.title || raw.name) || '(sin nombre)';
+      var sci = cleanScalar(raw.cientifico || raw.scientificName);
       var veredas = toArray(raw.vereda).filter(Boolean);
       var autores = toArray(raw.autores).concat(toArray(raw.autor)).map(function (a) {
         return (a && typeof a === 'object') ? (a.nombre || a.name || '') : String(a || '');
       }).filter(Boolean);
       var slug = entrySlug(raw);
       var editHash = slug ? ('#/collections/' + encodeURIComponent(collectionKey) + '/entries/' + encodeURIComponent(slug)) : '';
+      var reino = cleanScalar(raw.reino);
+      var grupo = cleanScalar(raw.grupo);
+      var subgrupo = cleanScalar(raw.subgrupo);
+      var categoria = cleanScalar(raw.categoria);
+      var subcategoria = cleanScalar(raw.subcategoria);
+      var descripcion = cleanScalar(raw.descripcion || raw.description);
+      var ubicacion = cleanScalar(raw.ubicacion || raw.location);
+      var registro = cleanScalar(raw.registro || raw.recordLabel);
       var searchBlob = normalizeText([
-        title, sci, raw.registro, raw.reino, raw.grupo, raw.subgrupo,
-        raw.categoria, raw.subcategoria, raw.ubicacion, slug
+        title, sci, registro, reino, grupo, subgrupo,
+        categoria, subcategoria, ubicacion, slug
       ].concat(veredas, autores).join(' '));
 
       return {
@@ -178,14 +191,14 @@
         editHash: editHash,
         title: title,
         cientifico: sci,
-        reino: raw.reino || '',
-        grupo: raw.grupo || '',
-        subgrupo: raw.subgrupo || '',
-        categoria: raw.categoria || '',
-        subcategoria: raw.subcategoria || '',
-        descripcion: raw.descripcion || raw.description || '',
-        ubicacion: raw.ubicacion || raw.location || '',
-        registro: raw.registro || raw.recordLabel || '',
+        reino: reino,
+        grupo: grupo,
+        subgrupo: subgrupo,
+        categoria: categoria,
+        subcategoria: subcategoria,
+        descripcion: descripcion,
+        ubicacion: ubicacion,
+        registro: registro,
         veredas: veredas,
         autores: autores,
         speciesKey: slugify(sci || title),

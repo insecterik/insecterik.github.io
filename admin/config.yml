@@ -292,42 +292,42 @@ collections:
         fields:
           - label: "Dominio"
             name: "dominio"
-            widget: "taxon"
+            widget: "string"
             required: false
             hint: "Ej: Eukaryota"
           - label: "Reino"
             name: "reino_taxonomico"
-            widget: "taxon"
+            widget: "string"
             required: false
             hint: "Ej: Animalia"
           - label: "Filo / División"
             name: "filo"
-            widget: "taxon"
+            widget: "string"
             required: false
             hint: "Ej: Arthropoda — en plantas se llama División"
           - label: "Clase"
             name: "clase"
-            widget: "taxon"
+            widget: "string"
             required: false
             hint: "Ej: Insecta"
           - label: "Orden"
             name: "orden"
-            widget: "taxon"
+            widget: "string"
             required: false
             hint: "Ej: Lepidoptera"
           - label: "Familia"
             name: "familia"
-            widget: "taxon"
+            widget: "string"
             required: false
             hint: "Ej: Nymphalidae"
           - label: "Género"
             name: "genero"
-            widget: "taxon"
+            widget: "string"
             required: false
             hint: "Ej: Morpho"
           - label: "Especie"
             name: "especie_taxonomica"
-            widget: "taxon"
+            widget: "string"
             required: false
             hint: "Ej: Morpho peleides (solo el epíteto específico o el binomial completo)"
 

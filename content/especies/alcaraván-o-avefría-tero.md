@@ -6,7 +6,7 @@ subgrupo: Aves
 categoria: Aves
 subcategoria: Aves voladoras
 taxonomia:
-  dominio: ads
+  dominio: ""
   reino_taxonomico: ""
   filo: ""
   clase: ""

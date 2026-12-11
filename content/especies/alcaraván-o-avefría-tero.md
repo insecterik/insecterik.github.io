@@ -7,13 +7,13 @@ categoria: Aves
 subcategoria: Aves voladoras
 taxonomia:
   dominio: ads
-  reino_taxonomico: asd
-  filo: dfa
-  clase: fgs
-  orden: sh
-  familia: sfg
-  genero: sfg
-  especie_taxonomica: dsh
+  reino_taxonomico: ""
+  filo: ""
+  clase: ""
+  orden: ""
+  familia: ""
+  genero: ""
+  especie_taxonomica: ""
 fecha: 2026-08-02T17:30:00.000-05:00
 ubicacion: Tomada en la zona urbana cerca a la Plaza de Toros.
 vereda:

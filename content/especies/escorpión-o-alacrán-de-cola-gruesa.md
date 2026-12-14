@@ -1,0 +1,16 @@
+---
+title: Escorpión o alacrán de cola gruesa
+cientifico: Tityus lourencoi
+reino: Fauna
+grupo: Invertebrados
+subgrupo: Arácnidos
+categoria: Arácnidos
+fecha: 2019-01-19T11:00:00.000-05:00
+vereda:
+  - CASCO URBANO
+imagenes:
+  - /images/uploads/escorpión.jpeg
+  - /images/uploads/escorpión2.jpeg
+autores:
+  - InsectErik
+---

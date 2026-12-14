@@ -5,6 +5,7 @@ reino: Fauna
 grupo: Invertebrados
 subgrupo: Arácnidos
 categoria: Arácnidos
+subcategoria: Escorpiones
 fecha: 2019-01-19T11:00:00.000-05:00
 vereda:
   - CASCO URBANO

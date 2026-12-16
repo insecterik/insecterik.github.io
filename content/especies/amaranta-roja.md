@@ -1,10 +1,19 @@
 ---
-imagenes:
-  - /images/uploads/whatsapp-image-2026-10-06-at-1.57.39-pm-21-.jpeg
-autor: Roque Roa Martín - Blue Green
 title: Amaranta roja
 cientifico: Heliconius clysonymus
 reino: Fauna
+taxonomia:
+  dominio: Eukaryota
+  reino_taxonomico: Animalia
+  filo: Arthropoda
+  clase: Insecta
+  orden: Lepidoptera
+  familia: Nymphalidae
+  genero: Heliconius
+  especie_taxonomica: Heliconius clysonymus (Latreille, 1817)
+imagenes:
+  - /images/uploads/whatsapp-image-2026-10-06-at-1.57.39-pm-21-.jpeg
+autor: Roque Roa Martín - Blue Green
 grupo: Invertebrados
 subgrupo: Insectos
 categoria: Lepidópteros

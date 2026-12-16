@@ -1,9 +1,20 @@
 ---
-title: Araña X
+title: Araña plateada de jardín o Araña tigre
+cientifico: Argiope argentata
 reino: Fauna
 grupo: Invertebrados
 subgrupo: Arácnidos
 categoria: Arácnidos
+subcategoria: Arañas
+taxonomia:
+  dominio: Eukaryota
+  reino_taxonomico: Animalia
+  filo: Arthropoda
+  clase: Arachnida
+  orden: Araneae
+  familia: Araneidae
+  genero: Argiope
+  especie_taxonomica: Argiope argentata
 fecha: 2026-11-06T17:00:00.000-05:00
 ubicacion: Fuguntá Alto
 vereda:

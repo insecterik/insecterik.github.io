@@ -10,6 +10,7 @@ taxonomia:
   orden: Araneae
   familia: Oxyopidae
   genero: Peucetia
+  especie_taxonomica: Peucetia sp.
 imagenes:
   - /images/uploads/whatsapp-image-2026-10-07-at-2.46.38-pm-7-.jpeg
 autor: Roque Roa Martín - Blue Green

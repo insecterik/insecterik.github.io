@@ -1,10 +1,19 @@
 ---
-imagenes:
-  - /images/uploads/large.jpg
-autor: Alejandro Arturo Bernal Muñoz
 title: Mariposa saltarina
 cientifico: Urbanus sp.
 reino: Fauna
+taxonomia:
+  especie_taxonomica: Urbanus sp.
+  dominio: Eukaryota
+  reino_taxonomico: Animalia
+  filo: Arthropoda
+  clase: Insecta
+  orden: Lepidoptera
+  familia: Hesperiidae
+  genero: Urbanus
+imagenes:
+  - /images/uploads/large.jpg
+autor: Alejandro Arturo Bernal Muñoz
 grupo: Invertebrados
 subgrupo: Insectos
 categoria: Lepidópteros

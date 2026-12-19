@@ -1,4 +1,10 @@
 ---
+taxonomia:
+  dominio: " Eukaryota"
+  reino_taxonomico: Animalia
+  filo: Arthropoda
+  clase: Insecta
+  orden: Diptera (Linnaeus, 1758)
 imagenes:
   - /images/uploads/whatsapp-image-2026-10-07-at-2.46.38-pm-10-.jpeg
 autor: Roque Roa Martín - Blue Green

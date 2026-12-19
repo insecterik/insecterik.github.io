@@ -5,6 +5,11 @@ grupo: Vertebrados
 subgrupo: Reptiles
 categoria: Reptiles
 subcategoria: Reptiles Terrestres
+taxonomia:
+  dominio: Eukaryota
+  reino_taxonomico: Animalia
+  filo: Chordata
+  clase: Sauropsida / Reptilia (saurópsidos o reptiles)
 fecha: 2025-08-22T15:44:00.000-05:00
 vereda:
   - FUGUNTÁ

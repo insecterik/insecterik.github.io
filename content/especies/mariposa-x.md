@@ -1,5 +1,5 @@
 ---
-title: Mariposa X
+title: Mariposa
 reino: Fauna
 grupo: Invertebrados
 subgrupo: Insectos

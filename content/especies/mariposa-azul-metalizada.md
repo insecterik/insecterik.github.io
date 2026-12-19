@@ -6,6 +6,15 @@ grupo: Invertebrados
 subgrupo: Insectos
 categoria: Lepidópteros
 subcategoria: Mariposas diurnas
+taxonomia:
+  especie_taxonomica: Rhetus sp.
+  dominio: Eukaryota
+  reino_taxonomico: Animalia
+  filo: Arthropoda
+  clase: Insecta
+  orden: Lepidoptera
+  familia: Riodinidae
+  genero: Rhetus (Swainson, 1829)
 descripcion: Se observó cerca a un cultivo de café.
 fecha: 2026-11-06T12:17:00.000-05:00
 ubicacion: Fuguntá Alto

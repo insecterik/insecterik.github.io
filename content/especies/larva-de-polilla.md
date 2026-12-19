@@ -1,10 +1,16 @@
 ---
-imagenes:
-  - /images/uploads/whatsapp-image-2026-10-06-at-1.57.39-pm-5-.jpeg
-autor: José Danilo Castañeda Moreno
 title: Larva de Polilla
 cientifico: Lepidoptera
 reino: Fauna
+taxonomia:
+  dominio: Eukarya
+  reino_taxonomico: Animalia
+  filo: Arthropoda
+  clase: Insecta
+  orden: Lepidoptera (Linnaeus, 1758)
+imagenes:
+  - /images/uploads/whatsapp-image-2026-10-06-at-1.57.39-pm-5-.jpeg
+autor: José Danilo Castañeda Moreno
 grupo: Invertebrados
 subgrupo: Insectos
 categoria: Lepidópteros

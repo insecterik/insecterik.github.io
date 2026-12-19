@@ -6,6 +6,15 @@ grupo: Invertebrados
 subgrupo: Insectos
 categoria: Lepidópteros
 subcategoria: Mariposas diurnas
+taxonomia:
+  dominio: Eukaryota
+  reino_taxonomico: Animalia
+  filo: Arthropoda
+  clase: Insecta
+  orden: Lepidoptera
+  familia: Nymphalidae
+  genero: Oressinoma
+  especie_taxonomica: Oressinoma typhla (Doubleday, [1849])
 descripcion: Se observó cerca a un cultivo de café.
 fecha: 2026-11-06T14:00:00.000-05:00
 ubicacion: Fuguntá Alto

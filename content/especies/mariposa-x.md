@@ -5,6 +5,12 @@ grupo: Invertebrados
 subgrupo: Insectos
 categoria: Lepidópteros
 subcategoria: Mariposas diurnas
+taxonomia:
+  dominio: Eukarya
+  reino_taxonomico: Animalia
+  filo: Arthropoda
+  clase: Insecta
+  orden: Lepidoptera (Linnaeus, 1758)
 fecha: 2026-11-05T16:30:00.000-05:00
 ubicacion: Tomada en Fuguntá Alto
 vereda:

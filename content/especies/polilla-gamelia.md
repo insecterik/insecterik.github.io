@@ -1,11 +1,20 @@
 ---
+title: Polilla Gamelia
+cientifico: Gamelia sp.
+reino: Fauna
+taxonomia:
+  especie_taxonomica: Gamelia sp.
+  dominio: Eukaryota
+  reino_taxonomico: Animalia
+  filo: Arthropoda
+  clase: Insecta
+  orden: Lepidoptera
+  familia: Saturniidae
+  genero: Gamelia
 imagenes:
   - /images/uploads/whatsapp-image-2026-10-06-at-1.57.39-pm-10-.jpeg
   - /images/uploads/whatsapp-image-2026-10-06-at-1.57.39-pm-12-.jpeg
 autor: Alejandro Arturo Bernal Muñoz
-title: Polilla Gamelia
-cientifico: Gamelia sp.
-reino: Fauna
 grupo: Invertebrados
 subgrupo: Insectos
 categoria: Lepidópteros

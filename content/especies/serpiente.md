@@ -1,11 +1,17 @@
 ---
+title: Serpiente
+cientifico: ""
+reino: Fauna
+taxonomia:
+  dominio: Eukarya
+  reino_taxonomico: Animalia
+  filo: Chordata
+  clase: Reptilia / Sauropsida
+  orden: Squamata
 imagenes:
   - /images/uploads/whatsapp-image-2026-10-07-at-2.46.38-pm-11-.jpeg
   - /images/uploads/whatsapp-image-2026-10-07-at-2.46.38-pm-12-.jpeg
 autor: Luis Miguel Martín Montenegro
-title: Serpiente
-cientifico: Suborden Serpentes
-reino: Fauna
 grupo: Vertebrados
 subgrupo: Reptiles
 categoria: Reptiles

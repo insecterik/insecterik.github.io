@@ -1,5 +1,5 @@
 ---
-title: Polilla Cuatro Espejos
+title: Polilla cuatro espejos
 cientifico: Rothschildia sp.
 reino: Fauna
 taxonomia:

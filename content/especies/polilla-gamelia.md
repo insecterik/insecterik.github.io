@@ -10,7 +10,7 @@ taxonomia:
   clase: Insecta
   orden: Lepidoptera
   familia: Saturniidae
-  genero: Gamelia
+  genero: Gamelia (Hübner, 1819)
 imagenes:
   - /images/uploads/whatsapp-image-2026-10-06-at-1.57.39-pm-10-.jpeg
   - /images/uploads/whatsapp-image-2026-10-06-at-1.57.39-pm-12-.jpeg

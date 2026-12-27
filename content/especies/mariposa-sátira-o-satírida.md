@@ -1,6 +1,6 @@
 ---
 title: Mariposa Sátira o satírida
-cientifico: Hermeuptychia sp.
+cientifico: ""
 reino: Fauna
 grupo: Invertebrados
 subgrupo: Insectos

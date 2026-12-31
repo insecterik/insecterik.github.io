@@ -528,7 +528,7 @@
     row('Orden', function (sp) { return sp.taxonomia && sp.taxonomia.orden; }),
     row('Familia', function (sp) { return sp.taxonomia && sp.taxonomia.familia; }),
     row('Género', function (sp) { return sp.taxonomia && sp.taxonomia.genero; }, true),
-    row('Especie taxonómica', function (sp) { return sp.taxonomia && sp.taxonomia.especie_taxonomica; }),
+    row('Especie taxonómica', function (sp) { return sp.taxonomia && sp.taxonomia.especie_taxonomica; }, true),
     row('Fecha de observación', function (sp) { return formatDate(sp.date); }),
     row('Vereda', function (sp) { return (sp.vereda || []).join(', '); }),
     row('Autores', function (sp) { return (sp.autores || []).join(', '); }),

@@ -245,12 +245,12 @@
       font-weight: 800;
       color: var(--verde-texto);
       margin: 0 0 4px;
-      text-transform: capitalize;
     }
 
     .species-scientific {
       font-size: 16px;
       font-style: italic;
+      text-transform: none;
       color: var(--gris-texto);
       margin: 0 0 22px;
     }
@@ -324,6 +324,7 @@
     .catalog-breadcrumb .crumb:last-child {
       color: #222;
       font-weight: 700;
+      text-transform: none;
     }
 
     .catalog-breadcrumb .sep {
@@ -472,7 +473,6 @@
       font-size: 18px;
       font-weight: 700;
       margin: 0 0 4px;
-      text-transform: capitalize;
     }
 
     .lightbox-caption .counter {
@@ -1004,17 +1004,34 @@
           .catch(function () { /* conserva la descripción ya renderizada */ });
       }
 
+      function isScientificTitle(sp) {
+        return !!(sp && sp.scientificName && sp.name &&
+          String(sp.name).trim().toLowerCase() === String(sp.scientificName).trim().toLowerCase());
+      }
+
       // ── RENDER PRINCIPAL DE LA PÁGINA DE ESPECIE ──
       function renderSpecies(sp, categories, allSpecies) {
-        var titleText = capitalize(sp.name);
+        var sciTitle = isScientificTitle(sp);
+        var titleText = String(sp.name || '').trim();
         var imgs = sp.photos || [];
         var catPath = getCatPath(categories, sp.categoryId, sp); // ej: [{name:'Animalia',levelLabel:'Reino'}, {name:'Aves',levelLabel:'Grupo Principal'}, ...]
         var leafCat = catPath.length ? catPath[catPath.length - 1] : null; // nivel más específico, justo arriba de la especie
 
         // Título de pestaña, breadcrumb y encabezado
         document.getElementById('pageTitleTag').textContent = titleText + ' · InsectErik';
-        document.getElementById('breadcrumbCurrent').textContent = titleText;
-        document.getElementById('speciesTitle').textContent = titleText;
+        var breadcrumbEl = document.getElementById('breadcrumbCurrent');
+        var titleEl = document.getElementById('speciesTitle');
+        if (sciTitle) {
+          breadcrumbEl.textContent = '';
+          breadcrumbEl.style.fontStyle = 'italic';
+          IE.appendScientificText(breadcrumbEl, titleText);
+          titleEl.textContent = '';
+          titleEl.style.fontStyle = 'italic';
+          IE.appendScientificText(titleEl, titleText);
+        } else {
+          breadcrumbEl.textContent = titleText;
+          titleEl.textContent = titleText;
+        }
 
         // ----- 1. Galería principal (foto grande + miniaturas) -----
         var heroEl = document.getElementById('speciesHero');
@@ -1072,7 +1089,7 @@
         var breadcrumbPath = catPath.map(function (part) { return part.name; });
 
         if (catPath.length) {
-          breadcrumbPath.push(capitalize(sp.name));
+          breadcrumbPath.push(titleText);
           breadcrumbPath.forEach(function (nombre, i) {
             if (i > 0) {
               var sep = document.createElement('span');
@@ -1082,7 +1099,12 @@
             }
             var crumb = document.createElement('span');
             crumb.className = 'crumb';
-            crumb.textContent = nombre;
+            if (sciTitle && i === breadcrumbPath.length - 1) {
+              crumb.style.fontStyle = 'italic';
+              IE.appendScientificText(crumb, nombre);
+            } else {
+              crumb.textContent = nombre;
+            }
             taxonomyRowsEl.appendChild(crumb);
           });
           taxonomyCard.style.display = 'block';
@@ -1113,8 +1135,9 @@
             var val = document.createElement('span');
             val.className = 'value';
             if (tx[level.key] && (level.key === 'genero' || level.key === 'especie_taxonomica')) {
-              // Los valores de "Género" y "Especie" van en cursiva, salvo las palabras sp, spp y ssp
+              // Los valores de "Género" y "Especie" van en cursiva y tal cual fueron ingresados, salvo sp, spp y ssp
               val.style.fontStyle = 'italic';
+              val.style.textTransform = 'none';
               IE.appendScientificText(val, tx[level.key]);
             } else if (tx[level.key]) {
               val.textContent = tx[level.key];
@@ -1267,11 +1290,11 @@
         }
 
         // ----- 7. Lightbox -----
-        initLightbox(imgs, titleText, heroEl);
+        initLightbox(imgs, titleText, heroEl, sciTitle);
       }
 
       // ── LIGHTBOX (igual al del catálogo) ──
-      function initLightbox(imgs, titleText, heroEl) {
+      function initLightbox(imgs, titleText, heroEl, sciTitle) {
         var lightbox = document.getElementById('lightbox');
         var lightboxImg = document.getElementById('lightboxImg');
         var lightboxTitle = document.getElementById('lightboxTitle');
@@ -1287,7 +1310,14 @@
           if (!imgs.length) return;
           lightboxImg.src = imgs[currentIndex];
           lightboxImg.alt = titleText;
-          lightboxTitle.textContent = titleText;
+          if (sciTitle) {
+            lightboxTitle.textContent = '';
+            lightboxTitle.style.fontStyle = 'italic';
+            IE.appendScientificText(lightboxTitle, titleText);
+          } else {
+            lightboxTitle.style.fontStyle = '';
+            lightboxTitle.textContent = titleText;
+          }
           lightboxCounter.textContent = (currentIndex + 1) + ' / ' + imgs.length;
 
           lightboxThumbs.querySelectorAll('img').forEach(function (t, i) {

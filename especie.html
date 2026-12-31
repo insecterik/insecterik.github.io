@@ -1112,8 +1112,8 @@
             lbl.textContent = level.label;
             var val = document.createElement('span');
             val.className = 'value';
-            if (tx[level.key] && level.key === 'especie_taxonomica') {
-              // El valor de "Especie" va en cursiva, salvo las palabras sp, spp y ssp
+            if (tx[level.key] && (level.key === 'genero' || level.key === 'especie_taxonomica')) {
+              // Los valores de "Género" y "Especie" van en cursiva, salvo las palabras sp, spp y ssp
               val.style.fontStyle = 'italic';
               IE.appendScientificText(val, tx[level.key]);
             } else if (tx[level.key]) {

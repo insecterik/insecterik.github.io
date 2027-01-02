@@ -6,4 +6,5 @@ especies:
   - Mariposa azul de alas largas
   - Complejo Saltarina Relámpago Azul de Dos Barras
   - Panthiades ochus
+  - "Mariposa sedosa verde "
 ---

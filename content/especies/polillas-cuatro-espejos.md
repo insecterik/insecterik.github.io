@@ -21,7 +21,7 @@ subcategoria: Mariposas nocturnas o Polillas
 descripcion: ""
 fecha: 2026-09-02T14:23:00.000-05:00
 vereda:
-  - CASCO
+  - CASCO URBANO
 autores:
   - Alejandro Arturo Bernal Muñoz
 ---

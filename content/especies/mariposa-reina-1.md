@@ -15,6 +15,7 @@ taxonomia:
   familia: Nymphalidae
   genero: Danaus
   especie_taxonomica: Danaus gilippus (Cramer, 1775)
+descripcion: Ejemplar hembra
 fecha: 2019-02-20T10:03:00.000-05:00
 ubicacion: ""
 vereda:

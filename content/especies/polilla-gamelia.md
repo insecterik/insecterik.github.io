@@ -22,7 +22,7 @@ subcategoria: Mariposas nocturnas o Polillas
 descripcion: Al cerrar las alas parece un triángulo.
 fecha: 2026-09-06T12:25:00.000-05:00
 vereda:
-  - CASCO
+  - CASCO URBANO
 autores:
   - Alejandro Arturo Bernal Muñoz
 ---

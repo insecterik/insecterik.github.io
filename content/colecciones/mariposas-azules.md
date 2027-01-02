@@ -5,4 +5,5 @@ especies:
   - Mariposa azul metalizada
   - Mariposa azul de alas largas
   - Complejo Saltarina Relámpago Azul de Dos Barras
+  - Panthiades ochus
 ---
